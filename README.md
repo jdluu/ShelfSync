@@ -8,9 +8,9 @@
 
 **ShelfSync** is a cross-platform app for browsing, downloading, and managing
 your e-book library from a remote catalog. Connect to an OPDS-compatible
-server (such as [Grimmory](https://github.com/jdluu/Grimmory)), download
-books with integrity verification, and keep your library available offline
-on desktop or Android.
+server (such as [Calibre-Web](https://github.com/janeczku/calibre-web) or
+[Kavita](https://github.com/Kareadita/Kavita)), download books with integrity
+verification, and keep your library available offline on desktop or Android.
 
 ShelfSync is not an e-reader — it gets verified books onto your device.
 Open them with your favorite reading app (we recommend
