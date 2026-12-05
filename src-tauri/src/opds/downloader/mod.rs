@@ -19,7 +19,9 @@ pub const DOWNLOAD_CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
 /// timeout, not a limit on the whole transfer: large files on slow links keep
 /// downloading as long as data keeps arriving.
 pub const DOWNLOAD_READ_TIMEOUT: Duration = Duration::from_secs(60);
-pub const DEFAULT_MAX_DOWNLOAD_SIZE: u64 = 50 * 1024 * 1024;
+/// Upper bound for a single publication file. Illustrated EPUBs and PDFs
+/// routinely exceed tens of megabytes.
+pub const DEFAULT_MAX_DOWNLOAD_SIZE: u64 = 1024 * 1024 * 1024;
 
 /// Builds the HTTP client used for publication downloads.
 ///
