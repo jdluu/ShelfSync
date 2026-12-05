@@ -60,7 +60,7 @@ export const SavedCatalogsManager: React.FC<SavedCatalogsManagerProps> = ({
 
   if (loading && catalogs.length === 0 && refreshKey === 0) {
     return (
-      <div className="text-center text-sm text-base-content/50 py-4">Loading saved catalogs…</div>
+      <div className="text-center text-sm text-base-content/70 py-4">Loading saved catalogs…</div>
     );
   }
 
@@ -80,9 +80,9 @@ export const SavedCatalogsManager: React.FC<SavedCatalogsManagerProps> = ({
             <div className="card-body flex-row items-center justify-between gap-3 p-3">
               <div className="min-w-0 flex-1">
                 <p className="font-medium text-sm truncate">{catalog.name}</p>
-                <p className="text-xs text-base-content/50 font-mono truncate">{catalog.url}</p>
+                <p className="text-xs text-base-content/70 font-mono truncate">{catalog.url}</p>
                 {catalog.username && (
-                  <p className="text-xs text-base-content/40 truncate">{catalog.username}</p>
+                  <p className="text-xs text-base-content/70 truncate">{catalog.username}</p>
                 )}
               </div>
               <div className="flex items-center gap-1 shrink-0">

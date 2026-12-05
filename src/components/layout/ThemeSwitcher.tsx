@@ -89,7 +89,7 @@ export const ThemeSwitcher: React.FC = () => {
 
   return (
     <section>
-      <h3 className="text-[10px] font-bold text-base-content/50 uppercase tracking-widest mb-3">
+      <h3 className="mx-1 mb-3 text-xs font-semibold uppercase tracking-wider text-base-content/70">
         Appearance
       </h3>
       <div className="flex flex-col gap-3 p-1 bg-base-200/50 rounded-xl border border-base-300">
@@ -100,14 +100,15 @@ export const ThemeSwitcher: React.FC = () => {
               type="button"
               onClick={() => setTheme(value)}
               aria-label={`Switch to ${label} theme`}
-              className={`flex flex-col items-center gap-2 py-3 px-2 rounded-lg transition-all ${
+              aria-pressed={theme === value}
+              className={`flex flex-col items-center gap-2 py-3 px-2 rounded-lg transition-colors ${
                 theme === value
-                  ? "bg-base-100 shadow-sm text-primary"
+                  ? "bg-base-100 shadow-sm text-base-content ring-1 ring-primary"
                   : "hover:bg-base-200 text-base-content/70"
               }`}
             >
-              <Icon className="w-5 h-5" />
-              <span className="text-[10px] font-bold uppercase">{label}</span>
+              <Icon className="w-5 h-5" aria-hidden="true" />
+              <span className="text-xs font-semibold">{label}</span>
             </button>
           ))}
         </div>

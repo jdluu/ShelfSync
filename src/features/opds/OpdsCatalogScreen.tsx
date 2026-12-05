@@ -178,7 +178,7 @@ export const OpdsCatalogScreen: React.FC<OpdsCatalogScreenProps> = ({
               <h2 className="font-display text-2xl font-semibold tracking-tight">
                 Connect your shelf
               </h2>
-              <p className="text-sm text-base-content/60">
+              <p className="text-sm text-base-content/70">
                 Point ShelfSync at any OPDS catalog. Public catalogs need no account.{" "}
                 {isMobile()
                   ? "If you sign in, your password is stored encrypted on this device."
@@ -197,7 +197,7 @@ export const OpdsCatalogScreen: React.FC<OpdsCatalogScreenProps> = ({
               error={validationError ?? undefined}
               errorId="opds-url-error"
             />
-            <p className="text-xs text-base-content/50 -mt-2">
+            <p className="text-xs text-base-content/70 -mt-2">
               Compatible with Calibre-Web, Grimmory, Kavita, and other standard OPDS feeds.
             </p>
 
@@ -297,7 +297,7 @@ export const OpdsCatalogScreen: React.FC<OpdsCatalogScreenProps> = ({
               </Button>
             </div>
             {refreshSummary && (
-              <p className="text-xs text-base-content/60" role="status" aria-live="polite">
+              <p className="text-xs text-base-content/70" role="status" aria-live="polite">
                 {refreshSummary}
               </p>
             )}

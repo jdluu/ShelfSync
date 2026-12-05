@@ -54,7 +54,7 @@ export const ToastContainer: React.FC = () => {
                 value={toast.current}
                 max={toast.total}
               />
-              <span className="text-[10px] opacity-70 mt-0.5 block text-right">
+              <span className="text-xs opacity-70 mt-0.5 block text-right">
                 {toast.current}/{toast.total}
               </span>
             </div>

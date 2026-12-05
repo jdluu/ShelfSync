@@ -21,7 +21,7 @@ function InitializingView() {
         <BrandLogo size="xl" />
         <div className="flex flex-col items-center gap-2">
           <span className="loading loading-spinner loading-sm text-primary" />
-          <p className="text-xs font-medium text-base-content/50 tracking-widest uppercase">
+          <p className="text-xs font-medium text-base-content/70 tracking-widest uppercase">
             Opening your shelf
           </p>
         </div>

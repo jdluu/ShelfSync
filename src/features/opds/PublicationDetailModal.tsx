@@ -141,7 +141,7 @@ export const PublicationDetailModal: React.FC<PublicationDetailModalProps> = ({
                     }}
                   />
                 ) : (
-                  <Book className="w-10 h-10 text-base-content/30" aria-hidden="true" />
+                  <Book className="w-10 h-10 text-base-content/70" aria-hidden="true" />
                 )}
               </div>
               <div className="flex flex-col gap-1 min-w-0">
@@ -155,10 +155,10 @@ export const PublicationDetailModal: React.FC<PublicationDetailModalProps> = ({
                   </p>
                 )}
                 {publication.publisher && (
-                  <p className="text-xs text-base-content/50">{publication.publisher}</p>
+                  <p className="text-xs text-base-content/70">{publication.publisher}</p>
                 )}
                 {publication.pubdate && (
-                  <p className="flex items-center gap-1.5 text-xs text-base-content/50">
+                  <p className="flex items-center gap-1.5 text-xs text-base-content/70">
                     <Calendar className="w-3 h-3 shrink-0" aria-hidden="true" />
                     {dateOrUnknown(publication.pubdate)}
                   </p>
@@ -197,7 +197,7 @@ export const PublicationDetailModal: React.FC<PublicationDetailModalProps> = ({
 
           {/* Languages */}
           {(publication.languages?.length ?? 0) > 0 && (
-            <p className="text-xs text-base-content/50 mb-3">
+            <p className="text-xs text-base-content/70 mb-3">
               Language: {(publication.languages ?? []).join(", ")}
             </p>
           )}
@@ -217,7 +217,7 @@ export const PublicationDetailModal: React.FC<PublicationDetailModalProps> = ({
 
           {/* Identifiers */}
           {Object.keys(publication.identifiers).length > 0 && (
-            <div className="text-xs text-base-content/50 mb-4 space-y-0.5">
+            <div className="text-xs text-base-content/70 mb-4 space-y-0.5">
               {Object.entries(publication.identifiers).map(([scheme, value]) => (
                 <p key={scheme}>
                   <span className="font-medium">{scheme}:</span> {value}

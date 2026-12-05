@@ -26,7 +26,7 @@ export const Header: React.FC<HeaderProps> = ({ title, actions }) => {
             </span>
           </div>
           <div className="h-6 w-px bg-base-300 mx-1 hidden sm:block"></div>
-          <span className="text-sm font-medium text-base-content/60 hidden sm:block">{title}</span>
+          <span className="text-sm font-medium text-base-content/70 hidden sm:block">{title}</span>
         </div>
 
         <div className="flex items-center gap-1 sm:gap-3">

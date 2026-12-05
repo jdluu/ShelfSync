@@ -17,7 +17,7 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
 }) => {
   return (
     <div className="flex flex-col items-center justify-center py-12 px-6 gap-4 text-center bg-base-200/50 rounded-2xl border-2 border-dashed border-base-300 w-full">
-      <Icon className="w-12 h-12 text-base-content/50" />
+      <Icon className="w-12 h-12 text-base-content/70" />
       <div className="flex flex-col gap-1">
         <h3 className="text-lg font-bold">{title}</h3>
         <p className="text-base-content/70 max-w-[300px]">{description}</p>

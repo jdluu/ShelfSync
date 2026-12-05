@@ -41,6 +41,15 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
+/*
+ * Placeholder text meets WCAG AA (4.5:1) on page and card surfaces. DaisyUI's
+ * default placeholder is too faint on the paper theme.
+ */
+::placeholder {
+  color: color-mix(in oklab, var(--color-base-content) 70%, transparent);
+  opacity: 1;
+}
+
 /* Display font: book titles and the wordmark ONLY (never UI chrome) */
 .font-display {
   font-family: var(--font-display);
@@ -135,16 +144,16 @@ html.e-ink .shadow-2xl {
   --color-neutral: #57503f;
   --color-neutral-content: #f2ede4;
 
-  --color-info: #5b7d9e;
+  --color-info: #4f6c89;
   --color-info-content: #faf7f2;
 
-  --color-success: #6a8f5f;
+  --color-success: #54724c;
   --color-success-content: #faf7f2;
 
-  --color-warning: #b08a3e;
+  --color-warning: #81652d;
   --color-warning-content: #fffdf9;
 
-  --color-error: #b0563f;
+  --color-error: #a7513c;
   --color-error-content: #faf7f2;
 
   /* Operational semantic tokens (mirror src/design/tokens.ts, theme "paper") */
@@ -158,10 +167,10 @@ html.e-ink .shadow-2xl {
   --token-accent-active: #a87838;
   --token-status-secondary: #7a6a54;
   --token-status-neutral: #57503f;
-  --token-status-info: #5b7d9e;
-  --token-status-success: #6a8f5f;
-  --token-status-warning: #b08a3e;
-  --token-status-error: #b0563f;
+  --token-status-info: #4f6c89;
+  --token-status-success: #54724c;
+  --token-status-warning: #81652d;
+  --token-status-error: #a7513c;
 
   --radius-selector: 0.75rem;
   --radius-field: 0.5rem;
