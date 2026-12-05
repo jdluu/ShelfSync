@@ -261,15 +261,7 @@ mod tests {
             "pass".to_string(),
         )
         .unwrap();
-        let context = DownloadContext::new(
-            reqwest::Client::builder()
-                .timeout(Duration::from_secs(30))
-                .redirect(reqwest::redirect::Policy::none())
-                .use_rustls_tls()
-                .build()
-                .unwrap(),
-            config,
-        );
+        let context = DownloadContext::new(crate::opds::download_http_client().unwrap(), config);
         let plan = DownloadPlan {
             url,
             destination: PathBuf::from("book.epub"),

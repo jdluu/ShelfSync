@@ -13,8 +13,33 @@ mod verify;
 
 pub use progress::ProgressCallback;
 
-pub const DEFAULT_DOWNLOAD_TIMEOUT_SECS: u64 = 30;
+/// How long to wait for the server to accept the connection.
+pub const DOWNLOAD_CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
+/// How long a transfer may go without receiving any bytes. This is an idle
+/// timeout, not a limit on the whole transfer: large files on slow links keep
+/// downloading as long as data keeps arriving.
+pub const DOWNLOAD_READ_TIMEOUT: Duration = Duration::from_secs(60);
 pub const DEFAULT_MAX_DOWNLOAD_SIZE: u64 = 50 * 1024 * 1024;
+
+/// Builds the HTTP client used for publication downloads.
+///
+/// Redirects are disabled so credentials never follow a hop to another
+/// origin; the downloader validates origins itself.
+pub fn download_http_client() -> Result<reqwest::Client, reqwest::Error> {
+    download_http_client_with_timeouts(DOWNLOAD_CONNECT_TIMEOUT, DOWNLOAD_READ_TIMEOUT)
+}
+
+pub(crate) fn download_http_client_with_timeouts(
+    connect_timeout: Duration,
+    read_timeout: Duration,
+) -> Result<reqwest::Client, reqwest::Error> {
+    reqwest::Client::builder()
+        .connect_timeout(connect_timeout)
+        .read_timeout(read_timeout)
+        .redirect(reqwest::redirect::Policy::none())
+        .use_rustls_tls()
+        .build()
+}
 
 pub struct DownloadContext {
     pub client: reqwest::Client,
@@ -25,12 +50,7 @@ pub struct DownloadContext {
 impl Default for DownloadContext {
     fn default() -> Self {
         Self {
-            client: reqwest::Client::builder()
-                .timeout(Duration::from_secs(DEFAULT_DOWNLOAD_TIMEOUT_SECS))
-                .redirect(reqwest::redirect::Policy::none())
-                .use_rustls_tls()
-                .build()
-                .expect("Failed to build default HTTP client"),
+            client: download_http_client().expect("Failed to build default HTTP client"),
             config: CatalogConfig::new(
                 "default",
                 url::Url::parse("https://example.com").unwrap(),
@@ -103,7 +123,6 @@ pub(crate) async fn send_download_request(
         .client
         .get(url.clone())
         .headers(headers)
-        .timeout(Duration::from_secs(DEFAULT_DOWNLOAD_TIMEOUT_SECS))
         .send()
         .await
         .map_err(|e| DownloadError::Network(e.to_string()))?;
@@ -349,12 +368,7 @@ mod tests {
             password.to_string(),
         )
         .unwrap();
-        let client = reqwest::Client::builder()
-            .timeout(Duration::from_secs(DEFAULT_DOWNLOAD_TIMEOUT_SECS))
-            .redirect(reqwest::redirect::Policy::none())
-            .use_rustls_tls()
-            .build()
-            .unwrap();
+        let client = crate::opds::download_http_client().unwrap();
         DownloadContext::new(client, config)
     }
 
@@ -478,12 +492,7 @@ mod tests {
 
         let temp_dir = TempDir::new().unwrap();
         let context = DownloadContext {
-            client: reqwest::Client::builder()
-                .timeout(Duration::from_secs(DEFAULT_DOWNLOAD_TIMEOUT_SECS))
-                .redirect(reqwest::redirect::Policy::none())
-                .use_rustls_tls()
-                .build()
-                .unwrap(),
+            client: crate::opds::download_http_client().unwrap(),
             config: CatalogConfig::new(
                 "test",
                 Url::parse(&base_url).unwrap(),
@@ -822,15 +831,8 @@ mod tests {
         )
         .unwrap();
 
-        let context = DownloadContext::new(
-            reqwest::Client::builder()
-                .timeout(Duration::from_secs(DEFAULT_DOWNLOAD_TIMEOUT_SECS))
-                .redirect(reqwest::redirect::Policy::none())
-                .use_rustls_tls()
-                .build()
-                .unwrap(),
-            evil_config,
-        );
+        let context =
+            DownloadContext::new(crate::opds::download_http_client().unwrap(), evil_config);
 
         let plan = DownloadPlan {
             url: download_url,
@@ -841,5 +843,84 @@ mod tests {
 
         let result = download_file(&plan, &context, temp_dir.path(), None).await;
         assert!(matches!(result, Err(DownloadError::Transport(_))));
+    }
+
+    /// Serves `chunks` pieces of `chunk` bytes, sleeping `gap` before each.
+    fn trickle_router(chunks: usize, chunk: &'static [u8], gap: Duration) -> Router {
+        Router::new().route(
+            "/download/slow.epub",
+            get(move || async move {
+                let stream = futures_util::stream::unfold(0usize, move |sent| async move {
+                    if sent == chunks {
+                        return None;
+                    }
+                    tokio::time::sleep(gap).await;
+                    Some((
+                        Ok::<_, std::io::Error>(axum::body::Bytes::from_static(chunk)),
+                        sent + 1,
+                    ))
+                });
+                (StatusCode::OK, Body::from_stream(stream))
+            }),
+        )
+    }
+
+    fn context_with_read_timeout(base_url: &str, read_timeout: Duration) -> DownloadContext {
+        let config =
+            CatalogConfig::new("test", Url::parse(base_url).unwrap(), "u", "p".to_string())
+                .unwrap();
+        let client =
+            download_http_client_with_timeouts(Duration::from_secs(5), read_timeout).unwrap();
+        DownloadContext::new(client, config)
+    }
+
+    #[tokio::test]
+    async fn transfer_longer_than_read_timeout_completes_while_data_keeps_arriving() {
+        // Six chunks 100ms apart take ~600ms in total, well past the 300ms
+        // idle timeout, but no single gap reaches it.
+        let server = TestServer::builder().http_transport().build(trickle_router(
+            6,
+            b"chunk",
+            Duration::from_millis(100),
+        ));
+        let download_url = server.server_url("/download/slow.epub").unwrap();
+        let context = context_with_read_timeout(
+            &base_url_from_server_url(&download_url),
+            Duration::from_millis(300),
+        );
+        let temp_dir = TempDir::new().unwrap();
+        let plan = make_test_plan(download_url, "slow.epub", MEDIA_TYPE_EPUB);
+
+        let started = std::time::Instant::now();
+        let path = download_file(&plan, &context, temp_dir.path(), None)
+            .await
+            .expect("a slow but steady transfer must not time out");
+
+        assert!(started.elapsed() > Duration::from_millis(300));
+        assert_eq!(std::fs::read(path).unwrap(), b"chunk".repeat(6));
+    }
+
+    #[tokio::test]
+    async fn stalled_transfer_fails_once_no_data_arrives_within_read_timeout() {
+        let server = TestServer::builder().http_transport().build(trickle_router(
+            2,
+            b"chunk",
+            Duration::from_millis(800),
+        ));
+        let download_url = server.server_url("/download/slow.epub").unwrap();
+        let context = context_with_read_timeout(
+            &base_url_from_server_url(&download_url),
+            Duration::from_millis(200),
+        );
+        let temp_dir = TempDir::new().unwrap();
+        let plan = make_test_plan(download_url, "slow.epub", MEDIA_TYPE_EPUB);
+
+        let result = download_file(&plan, &context, temp_dir.path(), None).await;
+
+        assert!(
+            matches!(result, Err(DownloadError::Network(_))),
+            "expected a network timeout, got {result:?}"
+        );
+        assert!(!temp_dir.path().join("slow.epub").exists());
     }
 }

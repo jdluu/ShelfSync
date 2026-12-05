@@ -475,12 +475,7 @@ mod tests {
             "testpass".to_string(),
         )
         .unwrap();
-        let client = reqwest::Client::builder()
-            .timeout(Duration::from_secs(30))
-            .redirect(reqwest::redirect::Policy::none())
-            .use_rustls_tls()
-            .build()
-            .unwrap();
+        let client = crate::opds::download_http_client().unwrap();
         DownloadContext::new(client, config)
     }
 

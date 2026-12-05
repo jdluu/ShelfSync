@@ -20,8 +20,8 @@ pub use acquisition::{
     validate_download_url, DownloadPlan, MEDIA_TYPE_EPUB, MEDIA_TYPE_PDF,
 };
 pub use downloader::{
-    download_file, DownloadContext, ProgressCallback, DEFAULT_DOWNLOAD_TIMEOUT_SECS,
-    DEFAULT_MAX_DOWNLOAD_SIZE,
+    download_file, download_http_client, DownloadContext, ProgressCallback,
+    DEFAULT_MAX_DOWNLOAD_SIZE, DOWNLOAD_CONNECT_TIMEOUT, DOWNLOAD_READ_TIMEOUT,
 };
 pub use errors::{AcquisitionError, DownloadError, OpdsTransportError};
 pub use http_client::{ClientPagination, OpdsClient};
