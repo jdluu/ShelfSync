@@ -249,7 +249,7 @@ export const OpdsPublicationCard: React.FC<OpdsPublicationCardProps> = ({
                 variant="primary"
                 size="sm"
                 onClick={handleDownload}
-                className="w-full outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                className="w-full whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-primary"
                 aria-label={`Download ${publication.title} as ${getMediaTypeDisplayLabel(selectedFormat)}`}
               >
                 <DownloadIcon className="w-4 h-4 mr-1" aria-hidden="true" />
@@ -289,8 +289,8 @@ export const OpdsPublicationCard: React.FC<OpdsPublicationCardProps> = ({
                 {deletingRevisionId === record.revision_id
                   ? "Deleting..."
                   : record.section === "superseded"
-                    ? `Delete older ${getMediaTypeDisplayLabel(record.media_type)} copy`
-                    : "Delete local copy"}
+                    ? `Delete old ${getMediaTypeDisplayLabel(record.media_type)}`
+                    : "Delete"}
               </Button>
             ))}
             {retryableRecord && (
