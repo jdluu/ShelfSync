@@ -36,6 +36,11 @@ export const offlineLibraryClient = {
     });
   },
 
+  /** Opens a downloaded file in the system's default app for its type. */
+  openContent: (revisionId: number): Promise<void> => {
+    return safeInvoke<void>("open_offline_content", { revision_id: revisionId });
+  },
+
   checkDiskSpace: (requiredBytes: number): Promise<OfflineDiskSpaceStatus> => {
     return safeInvoke<OfflineDiskSpaceStatus>("check_download_space", {
       required_bytes: requiredBytes,

@@ -49,6 +49,7 @@ mod ipc_argument_tests {
                 super::opds::download::opds_cancel_download,
                 super::offline::refresh_offline_library,
                 super::offline::delete_offline_content,
+                super::offline::open_offline_content,
                 super::offline::check_download_space,
             ])
             .build(mock_context(noop_assets()))

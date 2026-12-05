@@ -99,6 +99,11 @@ describe("IPC argument contract", () => {
     expect(sentKeys("delete_offline_content")).toEqual(expectedKeys("delete_offline_content"));
   });
 
+  it("open_offline_content", async () => {
+    await offlineLibraryClient.openContent(1);
+    expect(sentKeys("open_offline_content")).toEqual(expectedKeys("open_offline_content"));
+  });
+
   it("check_download_space", async () => {
     await offlineLibraryClient.checkDiskSpace(1);
     expect(sentKeys("check_download_space")).toEqual(expectedKeys("check_download_space"));
@@ -111,6 +116,7 @@ describe("IPC argument contract", () => {
       "download_opds_publication",
       "fetch_opds_catalog",
       "opds_cancel_download",
+      "open_offline_content",
       "refresh_offline_library",
     ]);
   });

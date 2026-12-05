@@ -5,8 +5,8 @@ use tauri::command;
 
 use crate::error::AppError;
 use crate::offline::{
-    check_disk_space, delete_local_content, refresh_library_metadata, DeleteLocalError,
-    DeletedContent, DiskSpaceStatus, RefreshReport,
+    check_disk_space, delete_local_content, local_content_path, refresh_library_metadata,
+    DeleteLocalError, DeletedContent, DiskSpaceStatus, RefreshReport,
 };
 use crate::opds::{CatalogConfig, OpdsClient};
 use crate::persist::{LibrarySnapshot, LibraryStore};
@@ -111,4 +111,43 @@ pub async fn check_download_space(
 ) -> Result<DiskSpaceStatus, AppError> {
     check_disk_space(&state.content_root, required_bytes)
         .map_err(|e| AppError::OfflineLibrary(format!("disk space check failed: {e}")))
+}
+
+/// Opens a downloaded publication in the system's default app for its type
+/// (a reader such as Leafline). ShelfSync itself never renders publications.
+#[command(rename_all = "snake_case")]
+pub async fn open_offline_content<R: tauri::Runtime>(
+    app: tauri::AppHandle<R>,
+    state: tauri::State<'_, OfflineLibraryState>,
+    revision_id: i64,
+) -> Result<(), AppError> {
+    let store = state.store()?;
+    let path = local_content_path(&store, &state.content_root, revision_id)
+        .await
+        .map_err(|e| match e {
+            DeleteLocalError::Persist(inner) => AppError::from(inner),
+            other => AppError::OfflineLibrary(other.to_string()),
+        })?;
+    open_in_default_app(&app, &path)
+}
+
+#[cfg(desktop)]
+fn open_in_default_app<R: tauri::Runtime>(
+    app: &tauri::AppHandle<R>,
+    path: &std::path::Path,
+) -> Result<(), AppError> {
+    use tauri_plugin_opener::OpenerExt;
+    app.opener()
+        .open_path(path.to_string_lossy(), None::<&str>)
+        .map_err(|e| AppError::OfflineLibrary(format!("could not open the file: {e}")))
+}
+
+#[cfg(mobile)]
+fn open_in_default_app<R: tauri::Runtime>(
+    _app: &tauri::AppHandle<R>,
+    _path: &std::path::Path,
+) -> Result<(), AppError> {
+    Err(AppError::OfflineLibrary(
+        "opening downloaded files is not available on this device yet".to_string(),
+    ))
 }

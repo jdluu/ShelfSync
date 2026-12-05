@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { SkeletonCard } from "@/components/ui/Skeleton";
+import { PUBLICATION_GRID } from "@/design/layout";
 import type { CategorizedLibraryRecord, PublicationLibraryInfo } from "@/types/offline";
 import type {
   Catalog,
@@ -15,9 +16,6 @@ import type {
 } from "@/types/opds";
 import { diagnoseOpdsError } from "@/utils/notifyOpdsError";
 import { OpdsPublicationCard } from "./OpdsPublicationCard";
-
-/** DESIGN.md: covers at least 140px wide, 24px gutters. */
-const PUBLICATION_GRID = "grid gap-6 grid-cols-[repeat(auto-fill,minmax(140px,1fr))]";
 
 interface OpdsCatalogViewProps {
   catalog: Catalog | undefined;
