@@ -26,23 +26,30 @@ reader is [Leafline](https://github.com/jdluu/Leafline).
 
 ![Connect screen in the paper theme](screenshots/connect-paper.png)
 
-**Browse and download**: live download progress and the state of every local copy.
+**Browse and download**: catalog sections, search, and the state of every local copy.
 
 | Paper (light) | Lamplight (dark) |
 |---|---|
 | ![Catalog in paper theme](screenshots/catalog-paper.png) | ![Catalog in lamplight theme](screenshots/catalog-lamplight.png) |
 
+**Your library**: every book on this device, searchable and usable offline.
+
+![Library in the lamplight theme](screenshots/library-lamplight.png)
+
 ## What it does
 
-- **Works with any OPDS catalog.** Browse and page through public catalogs, or sign in
-  with HTTP Basic Auth. Credentials are only ever sent to the catalog's own server.
+- **Works with any OPDS catalog.** Browse public catalogs or sign in with HTTP Basic Auth.
+  Follow the catalog's sections and page links, and search it when the server supports OPDS
+  search. Credentials are only ever sent to the catalog's own server.
 - **Verified downloads.** Each file downloads to a temporary `.part` file. It is checked against
   the server's SHA-256 hash when the catalog provides one, and EPUBs are checked for a valid
   archive structure. Only then is it moved into place, so a failed or partial download never
   looks like a finished one.
-- **An offline library you control.** ShelfSync tracks every local copy as complete, downloading,
-  failed, unavailable (removed from the server), or superseded (a newer file exists). Refreshing
-  the catalog updates those states but never deletes your files; only you can.
+- **An offline library you control.** The Library tab lists every book on this device, with
+  search, without a catalog connection. On desktop, Open hands a book to your default reader.
+  ShelfSync tracks every local copy as complete, downloading, failed, unavailable (removed from
+  the server), or superseded (a newer file exists). Refreshing the catalog updates those states
+  but never deletes your files; only you can.
 - **Private by design.** No account, no cloud service, no telemetry. On Android, saved passwords
   are encrypted with a key held in the Android Keystore. On desktop, passwords stay in memory for
   the session only.
