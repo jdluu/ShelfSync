@@ -9,6 +9,24 @@ use url::Url;
 
 const DEFAULT_TIMEOUT_SECS: u64 = 30;
 
+/// One feed client for the process: building a client loads TLS roots, and
+/// sharing it lets consecutive pages reuse the same connection.
+fn shared_feed_client() -> Result<Client, OpdsTransportError> {
+    static CLIENT: std::sync::OnceLock<Client> = std::sync::OnceLock::new();
+    if let Some(client) = CLIENT.get() {
+        return Ok(client.clone());
+    }
+    let client = Client::builder()
+        .timeout(Duration::from_secs(DEFAULT_TIMEOUT_SECS))
+        .redirect(reqwest::redirect::Policy::none())
+        .use_rustls_tls()
+        .build()
+        .map_err(|e| {
+            OpdsTransportError::InvalidUrl(format!("Failed to build HTTP client: {}", e))
+        })?;
+    Ok(CLIENT.get_or_init(|| client).clone())
+}
+
 pub struct OpdsClient {
     config: CatalogConfig,
     http_client: Client,
@@ -16,17 +34,8 @@ pub struct OpdsClient {
 
 impl OpdsClient {
     pub fn new(config: CatalogConfig) -> Result<Self, OpdsTransportError> {
-        let http_client = Client::builder()
-            .timeout(Duration::from_secs(DEFAULT_TIMEOUT_SECS))
-            .redirect(reqwest::redirect::Policy::none())
-            .use_rustls_tls()
-            .build()
-            .map_err(|e| {
-                OpdsTransportError::InvalidUrl(format!("Failed to build HTTP client: {}", e))
-            })?;
-
         Ok(OpdsClient {
-            http_client,
+            http_client: shared_feed_client()?,
             config,
         })
     }
