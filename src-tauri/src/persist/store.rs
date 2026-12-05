@@ -30,6 +30,14 @@ impl LibraryStore {
             // `ConfigError` is `Infallible`; matching on it keeps this compile-checked
             // if deadpool ever makes building the config fallible.
             .unwrap_or_else(|never| match never {})
+            .post_create(deadpool_sqlite::Hook::async_fn(|conn, _| {
+                Box::pin(async move {
+                    conn.interact(|c| schema::ensure_runtime_pragmas(c))
+                        .await
+                        .map_err(|e| deadpool_sqlite::HookError::Message(e.to_string().into()))?
+                        .map_err(|e| deadpool_sqlite::HookError::Message(e.to_string().into()))
+                })
+            }))
             .build()
             .map_err(|e| PersistError::Pool(e.to_string()))?;
         let store = Self {
@@ -43,7 +51,7 @@ impl LibraryStore {
     pub async fn migrate(&self) -> Result<(), PersistError> {
         let _guard = self.migrate_lock.lock().await;
         self.run(|conn| {
-            schema::ensure_runtime_pragmas(conn)?;
+            schema::ensure_database_pragmas(conn)?;
             schema::run_migrations(conn)
         })
         .await
@@ -236,5 +244,66 @@ impl LibraryStore {
     pub async fn purge_stale_jobs(&self, older_than_unix: i64) -> Result<usize, PersistError> {
         self.run(move |conn| repo::purge_stale_jobs(conn, older_than_unix))
             .await
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn every_pooled_connection_uses_wal_with_normal_sync_and_foreign_keys() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = LibraryStore::open(dir.path().join("client.db"))
+            .await
+            .unwrap();
+
+        // Hold several connections at once so the pool must create new ones
+        // instead of handing back the one that ran the migration.
+        let mut held = Vec::new();
+        for _ in 0..4 {
+            held.push(store.pool.get().await.unwrap());
+        }
+        for conn in &held {
+            let (foreign_keys, synchronous, journal_mode) = conn
+                .interact(|c| {
+                    let fk: i64 = c.query_row("PRAGMA foreign_keys", [], |r| r.get(0))?;
+                    let sync: i64 = c.query_row("PRAGMA synchronous", [], |r| r.get(0))?;
+                    let mode: String = c.query_row("PRAGMA journal_mode", [], |r| r.get(0))?;
+                    Ok::<_, rusqlite::Error>((fk, sync, mode))
+                })
+                .await
+                .unwrap()
+                .unwrap();
+            assert_eq!(foreign_keys, 1);
+            assert_eq!(synchronous, 1, "NORMAL; SQLite's default is FULL (2)");
+            assert_eq!(journal_mode, "wal");
+        }
+    }
+
+    #[tokio::test]
+    async fn orphan_rows_are_rejected_on_a_fresh_pooled_connection() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = LibraryStore::open(dir.path().join("client.db"))
+            .await
+            .unwrap();
+        let _first = store.pool.get().await.unwrap();
+        let second = store.pool.get().await.unwrap();
+
+        let insert = second
+            .interact(|c| {
+                c.execute(
+                    "INSERT INTO acquisition (publication_id, media_type, canonical_url, created_at, updated_at)
+                     VALUES (9999, 'application/epub+zip', 'https://x/b.epub', 0, 0)",
+                    [],
+                )
+            })
+            .await
+            .unwrap();
+
+        assert!(
+            insert.is_err(),
+            "an acquisition for a missing publication must be rejected"
+        );
     }
 }
