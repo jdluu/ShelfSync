@@ -83,8 +83,8 @@ describe("brandTokens — operational CSS semantic-token contract", () => {
 
   it("keeps the theme-independent token groups in :root", () => {
     const root = css.match(/:root\s*\{[\s\S]*?\}/)?.[0] ?? "";
-    expect(root).toMatch(/--token-font-ui:\s*"Outfit"/);
-    expect(root).toMatch(/--token-font-display:\s*"Source Serif 4"/);
+    expect(root).toMatch(/--token-font-ui:\s*"Outfit Variable"/);
+    expect(root).toMatch(/--token-font-display:\s*"Source Serif 4 Variable"/);
     expect(root).toMatch(/--token-radius-box:\s*0\.75rem/);
     expect(root).toMatch(/--token-radius-field:\s*0\.5rem/);
     expect(root).toMatch(/--token-radius-pill:\s*999px/);

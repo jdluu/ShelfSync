@@ -124,9 +124,9 @@ export const brandTokens = {
   },
   typography: {
     /** UI and body chrome. */
-    ui: '"Outfit", system-ui, -apple-system, sans-serif',
+    ui: '"Outfit Variable", "Outfit", system-ui, -apple-system, sans-serif',
     /** Book titles and the wordmark only — never UI chrome. */
-    display: '"Source Serif 4", Georgia, serif',
+    display: '"Source Serif 4 Variable", "Source Serif 4", Georgia, serif',
     weights: {
       ui: [400, 500, 600, 700],
       display: [600, 700],

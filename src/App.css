@@ -8,12 +8,12 @@
   --safe-area-right: env(safe-area-inset-right, 0px);
 
   /* Brand fonts (DESIGN.md) */
-  --font-ui: "Outfit", system-ui, -apple-system, sans-serif;
-  --font-display: "Source Serif 4", Georgia, serif;
+  --font-ui: "Outfit Variable", "Outfit", system-ui, -apple-system, sans-serif;
+  --font-display: "Source Serif 4 Variable", "Source Serif 4", Georgia, serif;
 
   /* Operational semantic tokens (mirror src/design/tokens.ts, Brand v2) */
-  --token-font-ui: "Outfit", system-ui, -apple-system, sans-serif;
-  --token-font-display: "Source Serif 4", Georgia, serif;
+  --token-font-ui: "Outfit Variable", "Outfit", system-ui, -apple-system, sans-serif;
+  --token-font-display: "Source Serif 4 Variable", "Source Serif 4", Georgia, serif;
   --token-radius-box: 0.75rem;
   --token-radius-field: 0.5rem;
   --token-radius-pill: 999px;
