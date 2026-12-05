@@ -17,12 +17,12 @@ Non-login shells miss the toolchain: `export PATH="$HOME/.local/bin:$HOME/.local
 | Desktop dev | `pnpm tauri dev` |
 | Typecheck + bundle (CI) | `pnpm build` |
 | Lint/format (CI) | `pnpm exec biome check .` |
-| Frontend tests (CI) | `pnpm vitest run` |
+| Frontend tests (CI) | `pnpm test:coverage` (`pnpm vitest run` without the coverage floor) |
 | One spec | `pnpm vitest run src/__tests__/design/tokens.test.ts` |
 | One test by name | `pnpm vitest run -t "tokens"` |
 | Rust fmt (CI) | `cargo fmt --manifest-path src-tauri/Cargo.toml --check` |
 | Rust clippy (CI) | `cargo clippy --manifest-path src-tauri/Cargo.toml --locked -- -D warnings` |
-| Rust tests (CI) | `cargo test --locked --manifest-path src-tauri/Cargo.toml` |
+| Rust tests (CI) | `cargo llvm-cov --locked --manifest-path src-tauri/Cargo.toml --summary-only --fail-under-lines 87` (needs `cargo install cargo-llvm-cov`; plain `cargo test --locked` runs the same tests) |
 | Rust one module | `cargo test --manifest-path src-tauri/Cargo.toml --lib credentials` |
 | E2E (CI) | `pnpm test:e2e` (Playwright + Chromium against `e2e/app/fakeBackend.ts`; first run `pnpm exec playwright install chromium`) |
 | Android APK | `pnpm build:android` (needs `ANDROID_NDK_HOME`) |
