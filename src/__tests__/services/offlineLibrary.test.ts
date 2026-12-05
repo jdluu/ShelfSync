@@ -1,6 +1,9 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { offlineLibraryClient } from "@/services/offlineLibrary";
 import type { OfflineLibrarySnapshot } from "@/types/offline";
+import { buildPublicationLibraryInfo } from "@/types/offline";
 import * as tauri from "@/utils/tauri";
 
 vi.mock("@/utils/tauri", () => ({
@@ -32,6 +35,32 @@ describe("offlineLibraryClient", () => {
     await offlineLibraryClient.list();
 
     expect(mockSafeInvoke).toHaveBeenCalledWith("list_offline_library");
+  });
+
+  it("reads the snapshot the backend serializes (shared IPC fixture)", async () => {
+    // The Rust test `library_snapshot_serializes_to_the_shared_fixture`
+    // produces exactly this JSON.
+    const fixture = JSON.parse(
+      readFileSync(
+        resolve(process.cwd(), "src-tauri/test/fixtures/ipc/library_snapshot.json"),
+        "utf8",
+      ),
+    );
+    mockSafeInvoke.mockResolvedValue(fixture);
+
+    const info = buildPublicationLibraryInfo(await offlineLibraryClient.list());
+
+    expect(info["urn:uuid:dune"]?.primary?.section).toBe("complete");
+    expect(info["urn:uuid:dune"]?.primary?.local_relative_path).toBe("1/dune.epub");
+    expect(info["urn:uuid:emma"]?.primary?.section).toBe("failed");
+    expect(info["urn:uuid:emma"]?.primary?.job_error).toBe("The server sent nothing for a minute.");
+  });
+
+  it("rejects a payload that does not match the snapshot contract", async () => {
+    // The shape the backend used to send, which left every card without its state.
+    mockSafeInvoke.mockResolvedValue({ snapshot: emptySnapshot });
+
+    await expect(offlineLibraryClient.list()).rejects.toThrow();
   });
 
   it("refresh invokes refresh_offline_library with snake_case parameters", async () => {

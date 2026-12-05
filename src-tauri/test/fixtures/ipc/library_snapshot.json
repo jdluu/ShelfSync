@@ -1,0 +1,45 @@
+{
+  "complete": [
+    {
+      "publication_id": 1,
+      "account_id": 1,
+      "provider": "opds",
+      "canonical_id": "urn:uuid:dune",
+      "metadata_json": "{\"id\":\"urn:uuid:dune\",\"title\":\"Dune\",\"authors\":[\"Frank Herbert\"]}",
+      "publication_available": true,
+      "acquisition_id": 10,
+      "media_type": "application/epub+zip",
+      "canonical_url": "https://example.com/dune.epub",
+      "revision_id": 100,
+      "is_current_revision": true,
+      "local_relative_path": "1/dune.epub",
+      "expected_length": 1048576,
+      "job_state": "completed",
+      "job_error": null,
+      "updated_at": 1764806400
+    }
+  ],
+  "downloading": [],
+  "failed": [
+    {
+      "publication_id": 2,
+      "account_id": 1,
+      "provider": "opds",
+      "canonical_id": "urn:uuid:emma",
+      "metadata_json": "{\"id\":\"urn:uuid:emma\",\"title\":\"Emma\"}",
+      "publication_available": true,
+      "acquisition_id": 20,
+      "media_type": "application/pdf",
+      "canonical_url": "https://example.com/emma.pdf",
+      "revision_id": 200,
+      "is_current_revision": true,
+      "local_relative_path": null,
+      "expected_length": null,
+      "job_state": "failed",
+      "job_error": "The server sent nothing for a minute.",
+      "updated_at": 1764806500
+    }
+  ],
+  "unavailable": [],
+  "superseded": []
+}

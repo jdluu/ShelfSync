@@ -1,3 +1,5 @@
+import { z } from "zod";
+
 export type OfflineLibrarySection =
   | "complete"
   | "downloading"
@@ -40,6 +42,36 @@ export interface OfflineLibrarySnapshot {
   unavailable: OfflineLibraryRecord[];
   superseded: OfflineLibraryRecord[];
 }
+
+const OfflineLibraryRecordSchema = z.object({
+  publication_id: z.number(),
+  account_id: z.number(),
+  provider: z.string(),
+  canonical_id: z.string(),
+  metadata_json: z.string(),
+  publication_available: z.boolean(),
+  acquisition_id: z.number(),
+  media_type: z.string(),
+  canonical_url: z.string(),
+  revision_id: z.number(),
+  is_current_revision: z.boolean(),
+  local_relative_path: z.string().nullable(),
+  expected_length: z.number().nullable(),
+  job_state: z
+    .enum(["queued", "running", "completed", "failed", "cancelled", "interrupted"])
+    .nullable(),
+  job_error: z.string().nullable(),
+  updated_at: z.number(),
+}) satisfies z.ZodType<OfflineLibraryRecord>;
+
+/** The `list_offline_library` payload; must match `persist::LibrarySnapshot`. */
+export const OfflineLibrarySnapshotSchema = z.object({
+  complete: z.array(OfflineLibraryRecordSchema),
+  downloading: z.array(OfflineLibraryRecordSchema),
+  failed: z.array(OfflineLibraryRecordSchema),
+  unavailable: z.array(OfflineLibraryRecordSchema),
+  superseded: z.array(OfflineLibraryRecordSchema),
+}) satisfies z.ZodType<OfflineLibrarySnapshot>;
 
 export interface CategorizedLibraryRecord extends OfflineLibraryRecord {
   section: OfflineLibrarySection;

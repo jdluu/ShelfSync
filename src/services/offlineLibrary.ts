@@ -4,6 +4,7 @@ import type {
   OfflineLibrarySnapshot,
   OfflineRefreshReport,
 } from "@/types/offline";
+import { OfflineLibrarySnapshotSchema } from "@/types/offline";
 import { isTauri, safeInvoke } from "@/utils/tauri";
 
 export interface RefreshOfflineLibraryParams {
@@ -14,8 +15,10 @@ export interface RefreshOfflineLibraryParams {
 }
 
 export const offlineLibraryClient = {
-  list: (): Promise<OfflineLibrarySnapshot> => {
-    return safeInvoke<OfflineLibrarySnapshot>("list_offline_library");
+  /** Rejects if the backend payload does not match the snapshot contract. */
+  list: async (): Promise<OfflineLibrarySnapshot> => {
+    const payload = await safeInvoke<unknown>("list_offline_library");
+    return OfflineLibrarySnapshotSchema.parse(payload);
   },
 
   refresh: (params: RefreshOfflineLibraryParams): Promise<OfflineRefreshReport> => {

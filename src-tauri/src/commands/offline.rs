@@ -37,18 +37,14 @@ impl OfflineLibraryState {
     }
 }
 
-#[derive(Debug, Clone, serde::Serialize)]
-pub struct OfflineLibraryView {
-    pub snapshot: LibrarySnapshot,
-}
-
+/// Returns the snapshot itself: the frontend reads `complete`, `failed`, and
+/// the other sections at the top level of the payload.
 #[command]
 pub async fn list_offline_library(
     state: tauri::State<'_, OfflineLibraryState>,
-) -> Result<OfflineLibraryView, AppError> {
+) -> Result<LibrarySnapshot, AppError> {
     let store = state.store()?;
-    let snapshot = store.library_snapshot().await?;
-    Ok(OfflineLibraryView { snapshot })
+    Ok(store.library_snapshot().await?)
 }
 
 #[command]
