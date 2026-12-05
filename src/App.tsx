@@ -1,4 +1,3 @@
-import { domAnimation, LazyMotion, MotionConfig } from "motion/react";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { Header } from "@/components/layout/Header";
 import { BrandLogo } from "@/components/ui/BrandLogo";
@@ -61,15 +60,10 @@ function AppContent() {
 }
 
 function App() {
-  const eInkMode = useSettingsStore((state) => state.eInkMode);
   return (
     <ErrorBoundary>
-      <LazyMotion features={domAnimation}>
-        <MotionConfig reducedMotion={eInkMode ? "always" : "user"}>
-          <AppContent />
-          <ToastContainer />
-        </MotionConfig>
-      </LazyMotion>
+      <AppContent />
+      <ToastContainer />
     </ErrorBoundary>
   );
 }
