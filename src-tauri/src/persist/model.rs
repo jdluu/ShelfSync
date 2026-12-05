@@ -111,6 +111,30 @@ pub struct PublicationInput {
     pub metadata_json: String,
 }
 
+/// One publication from a catalog page, ready to reconcile.
+#[derive(Debug, Clone)]
+pub struct CatalogEntry {
+    pub canonical_id: String,
+    pub metadata_json: String,
+    /// `(media_type, canonical_url)` for each supported acquisition.
+    pub acquisitions: Vec<(String, String)>,
+}
+
+/// What the store held for an entry before it was reconciled.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PriorPublication {
+    pub metadata_json: String,
+    /// `media_type -> canonical_url`.
+    pub acquisitions: std::collections::HashMap<String, String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ReconciledEntry {
+    pub canonical_id: String,
+    /// `None` when the publication was new.
+    pub prior: Option<PriorPublication>,
+}
+
 #[derive(Debug, Clone)]
 pub struct AcquisitionInput {
     pub publication_id: i64,

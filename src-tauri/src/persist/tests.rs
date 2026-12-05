@@ -881,3 +881,111 @@ async fn public_catalogs_get_their_own_anonymous_account() {
     assert_eq!(anonymous.id, again.id);
     assert_ne!(anonymous.id, signed_in.id);
 }
+
+fn catalog_entry(id: &str, title: &str, url: &str) -> super::model::CatalogEntry {
+    super::model::CatalogEntry {
+        canonical_id: id.to_string(),
+        metadata_json: format!(r#"{{"title":"{title}"}}"#),
+        acquisitions: vec![("application/epub+zip".to_string(), url.to_string())],
+    }
+}
+
+#[test]
+fn reconcile_reports_prior_state_and_records_the_page() {
+    let mut conn = migrated_conn();
+    let account = repo::ensure_catalog_account(&conn, "opds", "https://x.example", "").unwrap();
+
+    let first = repo::reconcile_catalog_entries(
+        &mut conn,
+        account.id,
+        "opds",
+        &[catalog_entry("a", "A", "https://x.example/a.epub")],
+    )
+    .unwrap();
+    assert_eq!(first.len(), 1);
+    assert_eq!(first[0].prior, None, "a new publication has no prior state");
+
+    let second = repo::reconcile_catalog_entries(
+        &mut conn,
+        account.id,
+        "opds",
+        &[
+            catalog_entry("a", "A revised", "https://x.example/a2.epub"),
+            catalog_entry("b", "B", "https://x.example/b.epub"),
+        ],
+    )
+    .unwrap();
+    let prior = second[0].prior.as_ref().expect("a existed");
+    assert!(prior.metadata_json.contains("\"A\""));
+    assert_eq!(
+        prior
+            .acquisitions
+            .get("application/epub+zip")
+            .map(String::as_str),
+        Some("https://x.example/a.epub")
+    );
+    assert_eq!(second[1].prior, None);
+
+    let stored = repo::find_publication(&conn, account.id, "opds", "a")
+        .unwrap()
+        .unwrap();
+    assert!(stored.metadata_json.contains("A revised"));
+    let acquisitions = repo::list_acquisitions(&conn, stored.id).unwrap();
+    assert_eq!(acquisitions.len(), 1);
+    assert_eq!(acquisitions[0].canonical_url, "https://x.example/a2.epub");
+}
+
+#[test]
+fn reconcile_is_all_or_nothing_for_a_page() {
+    let mut conn = migrated_conn();
+    let account = repo::ensure_catalog_account(&conn, "opds", "https://x.example", "").unwrap();
+
+    let result = repo::reconcile_catalog_entries(
+        &mut conn,
+        account.id,
+        "opds",
+        &[
+            catalog_entry("a", "A", "https://x.example/a.epub"),
+            catalog_entry("  ", "blank id", "https://x.example/b.epub"),
+        ],
+    );
+
+    assert!(result.is_err());
+    assert_eq!(
+        count(&conn, "publication"),
+        0,
+        "the valid entry rolled back too"
+    );
+    assert_eq!(count(&conn, "acquisition"), 0);
+}
+
+#[test]
+fn mark_unseen_unavailable_flags_only_missing_publications() {
+    let mut conn = migrated_conn();
+    let account = repo::ensure_catalog_account(&conn, "opds", "https://x.example", "").unwrap();
+    repo::reconcile_catalog_entries(
+        &mut conn,
+        account.id,
+        "opds",
+        &[
+            catalog_entry("kept", "Kept", "https://x.example/k.epub"),
+            catalog_entry("gone", "Gone", "https://x.example/g.epub"),
+        ],
+    )
+    .unwrap();
+
+    let seen = std::collections::HashSet::from(["kept".to_string()]);
+    let removed = repo::mark_unseen_unavailable(&mut conn, account.id, &seen).unwrap();
+    assert_eq!(removed, vec!["gone".to_string()]);
+
+    let again = repo::mark_unseen_unavailable(&mut conn, account.id, &seen).unwrap();
+    assert!(
+        again.is_empty(),
+        "already unavailable publications are not reported twice"
+    );
+
+    let kept = repo::find_publication(&conn, account.id, "opds", "kept")
+        .unwrap()
+        .unwrap();
+    assert!(kept.available);
+}

@@ -4,7 +4,7 @@ use crate::opds::{
     origin_matches, resolve_link, validate_download_url, OpdsClient, Publication, MEDIA_TYPE_EPUB,
     MEDIA_TYPE_PDF,
 };
-use crate::persist::{AcquisitionInput, LibraryStore, PersistError};
+use crate::persist::{CatalogEntry, LibraryStore, PersistError};
 
 /// Hard cap for pagination walks so a misbehaving server cannot loop forever.
 pub const MAX_REFRESH_PAGES: usize = 25;
@@ -54,17 +54,6 @@ fn feed_acquisitions(
     out
 }
 
-async fn stored_acquisition_map(
-    store: &LibraryStore,
-    publication_id: i64,
-) -> Result<std::collections::HashMap<String, String>, RefreshError> {
-    let acquisitions = store.list_acquisitions(publication_id).await?;
-    Ok(acquisitions
-        .into_iter()
-        .map(|a| (a.media_type, a.canonical_url))
-        .collect())
-}
-
 fn acquisition_set_changed(
     existing: &std::collections::HashMap<String, String>,
     incoming: &[(&'static str, url::Url)],
@@ -90,7 +79,8 @@ fn metadata_changed(stored: &str, incoming: &str) -> bool {
     }
 }
 
-/// Reconciles one fetched catalog page against the persisted library.
+/// Reconciles one fetched catalog page against the persisted library, in a
+/// single transaction.
 ///
 /// Publications absent from the store are reported as added; publications whose
 /// metadata snapshot or acquisition set changed are reported as changed. Every
@@ -105,49 +95,38 @@ pub async fn reconcile_catalog_page(
     publications: &[Publication],
     report: &mut RefreshReport,
 ) -> Result<(), RefreshError> {
+    let mut entries = Vec::with_capacity(publications.len());
+    let mut incoming_sets = Vec::with_capacity(publications.len());
     for publication in publications {
-        report.publications_seen += 1;
         let metadata_json = serde_json::to_string(publication)
             .map_err(|e| PersistError::InvalidMetadata(e.to_string()))?;
-
-        let existing = store
-            .find_publication(account_id, provider.to_string(), publication.id.clone())
-            .await?;
         let incoming = feed_acquisitions(publication, base_url, catalog_origin);
+        entries.push(CatalogEntry {
+            canonical_id: publication.id.clone(),
+            metadata_json,
+            acquisitions: incoming
+                .iter()
+                .map(|(media_type, url)| (media_type.to_string(), url.as_str().to_string()))
+                .collect(),
+        });
+        incoming_sets.push(incoming);
+    }
 
-        let changed = match &existing {
-            None => false,
-            Some(current) => {
-                metadata_changed(&current.metadata_json, &metadata_json)
-                    || acquisition_set_changed(
-                        &stored_acquisition_map(store, current.id).await?,
-                        &incoming,
-                    )
+    let reconciled = store
+        .reconcile_catalog_entries(account_id, provider.to_string(), entries.clone())
+        .await?;
+
+    for ((result, entry), incoming) in reconciled.into_iter().zip(&entries).zip(&incoming_sets) {
+        report.publications_seen += 1;
+        match result.prior {
+            None => report.added.push(result.canonical_id),
+            Some(prior) => {
+                if metadata_changed(&prior.metadata_json, &entry.metadata_json)
+                    || acquisition_set_changed(&prior.acquisitions, incoming)
+                {
+                    report.changed.push(result.canonical_id);
+                }
             }
-        };
-
-        let upsert = store
-            .upsert_publication(crate::persist::PublicationInput {
-                account_id,
-                provider: provider.to_string(),
-                canonical_id: publication.id.clone(),
-                metadata_json,
-            })
-            .await?;
-        if existing.is_none() {
-            report.added.push(upsert.publication.canonical_id.clone());
-        } else if changed {
-            report.changed.push(upsert.publication.canonical_id.clone());
-        }
-
-        for (media_type, canonical_url) in incoming {
-            store
-                .upsert_acquisition(AcquisitionInput {
-                    publication_id: upsert.publication.id,
-                    media_type: media_type.to_string(),
-                    canonical_url: canonical_url.as_str().to_string(),
-                })
-                .await?;
         }
     }
     Ok(())
@@ -215,14 +194,7 @@ pub async fn refresh_library_metadata(
     }
 
     if !report.truncated {
-        for publication in store.list_publications_for_account(account.id).await? {
-            if publication.available && !seen_ids.contains(&publication.canonical_id) {
-                store
-                    .set_publication_available(publication.id, false)
-                    .await?;
-                report.removed.push(publication.canonical_id);
-            }
-        }
+        report.removed = store.mark_unseen_unavailable(account.id, seen_ids).await?;
     }
 
     Ok(report)

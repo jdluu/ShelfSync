@@ -5,9 +5,9 @@ use tokio::sync::Mutex as AsyncMutex;
 
 use super::error::PersistError;
 use super::model::{
-    AcquisitionInput, AcquisitionUpsert, CatalogAccount, JobState, LibrarySnapshot,
-    PublicationInput, PublicationUpsert, RevisionInput, StoredAcquisition, StoredDownloadJob,
-    StoredFileRevision, StoredPublication,
+    AcquisitionInput, AcquisitionUpsert, CatalogAccount, CatalogEntry, JobState, LibrarySnapshot,
+    PublicationInput, PublicationUpsert, ReconciledEntry, RevisionInput, StoredAcquisition,
+    StoredDownloadJob, StoredFileRevision, StoredPublication,
 };
 use super::{repo, schema};
 
@@ -112,6 +112,25 @@ impl LibraryStore {
         publication_id: i64,
     ) -> Result<Option<StoredPublication>, PersistError> {
         self.run(move |conn| repo::get_publication(conn, publication_id))
+            .await
+    }
+
+    pub async fn reconcile_catalog_entries(
+        &self,
+        account_id: i64,
+        provider: String,
+        entries: Vec<CatalogEntry>,
+    ) -> Result<Vec<ReconciledEntry>, PersistError> {
+        self.run(move |conn| repo::reconcile_catalog_entries(conn, account_id, &provider, &entries))
+            .await
+    }
+
+    pub async fn mark_unseen_unavailable(
+        &self,
+        account_id: i64,
+        seen: std::collections::HashSet<String>,
+    ) -> Result<Vec<String>, PersistError> {
+        self.run(move |conn| repo::mark_unseen_unavailable(conn, account_id, &seen))
             .await
     }
 
