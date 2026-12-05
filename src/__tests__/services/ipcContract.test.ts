@@ -65,6 +65,7 @@ describe("IPC argument contract", () => {
       password: "",
       page: 2,
       page_size: 20,
+      feed_url: "https://example.com/opds/new",
     });
     expect(sentKeys("fetch_opds_catalog")).toEqual(expectedKeys("fetch_opds_catalog"));
   });

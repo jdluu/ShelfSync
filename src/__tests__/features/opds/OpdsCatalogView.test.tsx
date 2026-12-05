@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { catalogPageCount, OpdsCatalogView } from "@/features/opds/OpdsCatalogView";
 import type { Catalog, Pagination, Publication } from "@/types/opds";
@@ -229,13 +229,39 @@ describe("OpdsCatalogView", () => {
       expect(heading.textContent).toBe("My OPDS Feed");
     });
 
-    it("renders navigation links from catalog.links", () => {
+    it("offers the feed's section links and opens them inside the app", () => {
+      const feed = "application/atom+xml;profile=opds-catalog;kind=acquisition";
       const catalog = createMockCatalog({
         links: [
-          { href: "https://example.com/collections", title: "Collections", rel: "collection" },
-          { href: "https://example.com/authors", title: "Authors", rel: "author" },
+          {
+            href: "https://example.com/popular",
+            title: "Popular",
+            rel: "http://opds-spec.org/sort/popular",
+            type: feed,
+          },
+          {
+            href: "https://example.com/new",
+            title: "New",
+            rel: "http://opds-spec.org/sort/new",
+            type: feed,
+          },
+          { href: "https://example.com/page/1", title: "This Page", rel: "self", type: feed },
+          { href: "https://example.com/page/2", title: "Next", rel: "next", type: feed },
+          {
+            href: "https://example.com/search.xml",
+            title: "Search",
+            rel: "search",
+            type: "application/opensearchdescription+xml",
+          },
+          {
+            href: "https://example.com/site",
+            title: "Website",
+            rel: "alternate",
+            type: "text/html",
+          },
         ],
       });
+      const onOpenFeed = vi.fn();
       render(
         <OpdsCatalogView
           catalog={catalog}
@@ -243,32 +269,76 @@ describe("OpdsCatalogView", () => {
           error={null}
           page={1}
           onPageChange={vi.fn()}
+          onOpenFeed={onOpenFeed}
         />,
       );
 
-      expect(screen.getByText("Collections")).not.toBeNull();
-      expect(screen.getByText("Authors")).not.toBeNull();
+      const sections = screen.getByRole("navigation", { name: "Catalog sections" });
+      expect(
+        within(sections)
+          .getAllByRole("button")
+          .map((b) => b.textContent),
+      ).toEqual(["Popular", "New"]);
+      // Nothing navigates the app window away to a raw feed.
+      expect(sections.querySelector("a")).toBeNull();
+
+      fireEvent.click(within(sections).getByRole("button", { name: "Popular" }));
+      expect(onOpenFeed).toHaveBeenCalledWith("https://example.com/popular", "Popular");
     });
 
-    it("excludes self links from navigation", () => {
-      const catalog = createMockCatalog({
-        links: [
-          { href: "https://example.com/page/1", title: "This Page", rel: "self" },
-          { href: "https://example.com/other", title: "Other", rel: "other" },
-        ],
-      });
+    it("lists navigation entries as places to browse instead of books", () => {
+      const onOpenFeed = vi.fn();
       render(
         <OpdsCatalogView
-          catalog={catalog}
+          catalog={createMockCatalog({
+            publications: [],
+            navigation: [
+              { id: "a", title: "By Author", href: "https://example.com/authors", summary: null },
+              {
+                id: "b",
+                title: "New Releases",
+                href: "https://example.com/new",
+                summary: "Latest",
+              },
+            ],
+          })}
           loading={false}
           error={null}
           page={1}
           onPageChange={vi.fn()}
+          onOpenFeed={onOpenFeed}
         />,
       );
 
-      expect(screen.queryByText("This Page")).toBeNull();
-      expect(screen.getByText("Other")).not.toBeNull();
+      const browse = screen.getByRole("navigation", { name: "Browse" });
+      fireEvent.click(within(browse).getByRole("button", { name: /New Releases/ }));
+      expect(onOpenFeed).toHaveBeenCalledWith("https://example.com/new", "New Releases");
+      // A navigation feed with no books is not "empty".
+      expect(screen.queryByText("No Publications Found")).toBeNull();
+    });
+
+    it("shows the trail back to the catalog root", () => {
+      const onNavigateTo = vi.fn();
+      render(
+        <OpdsCatalogView
+          catalog={createMockCatalog({ title: "Science Fiction" })}
+          loading={false}
+          error={null}
+          page={1}
+          onPageChange={vi.fn()}
+          trail={["Catalog", "By Genre", "Science Fiction"]}
+          onNavigateTo={onNavigateTo}
+        />,
+      );
+
+      const breadcrumb = screen.getByRole("navigation", { name: "Breadcrumb" });
+      expect(
+        within(breadcrumb)
+          .getAllByRole("button")
+          .map((b) => b.textContent),
+      ).toEqual(["Catalog", "By Genre"]);
+      fireEvent.click(within(breadcrumb).getByRole("button", { name: "By Genre" }));
+      expect(onNavigateTo).toHaveBeenCalledWith(1);
     });
 
     it("renders updated date", () => {

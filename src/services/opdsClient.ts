@@ -36,6 +36,7 @@ export const opdsClient = {
       password: params.password,
       page: params.page ?? undefined,
       page_size: params.page_size ?? undefined,
+      feed_url: params.feed_url ?? undefined,
     });
   },
 

@@ -4,8 +4,9 @@ import type { Catalog } from "@/types/opds";
 
 export const opdsQueries = {
   all: ["opds"] as const,
-  catalog: (url: string, page: number) => ({
-    queryKey: [...opdsQueries.all, "catalog", url, `page-${page}`] as const,
+  /** `feedHref` is null for the catalog's own URL. */
+  catalog: (url: string, feedHref: string | null) => ({
+    queryKey: [...opdsQueries.all, "catalog", url, feedHref ?? "root"] as const,
   }),
 };
 
@@ -20,7 +21,8 @@ export function shouldRetryCatalogFetch(failureCount: number, error: unknown): b
 }
 
 /**
- * Fetches one page of an OPDS catalog. Credentials are optional: public
+ * Fetches one feed of an OPDS catalog: the catalog's own URL, or a feed reached
+ * by following one of its links (`feedHref`). Credentials are optional: public
  * catalogs are fetched with an empty username and password, and the backend
  * then sends no Authorization header. Credentials never enter the query key.
  */
@@ -28,13 +30,18 @@ export const useOpdsCatalog = (
   url: string,
   username: string | undefined,
   password: string | undefined,
-  page: number = 1,
+  feedHref: string | null = null,
   enabled: boolean = false,
 ) => {
   return useQuery<Catalog>({
-    ...opdsQueries.catalog(url, page),
+    ...opdsQueries.catalog(url, feedHref),
     queryFn: () =>
-      opdsClient.fetchCatalog({ url, username: username ?? "", password: password ?? "", page }),
+      opdsClient.fetchCatalog({
+        url,
+        username: username ?? "",
+        password: password ?? "",
+        feed_url: feedHref,
+      }),
     enabled: enabled && url.trim() !== "",
     retry: shouldRetryCatalogFetch,
   });

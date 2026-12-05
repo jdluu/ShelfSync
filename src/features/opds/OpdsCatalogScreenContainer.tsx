@@ -23,9 +23,17 @@ const OpdsCatalogScreenContainer: React.FC = () => {
     connection.url,
     connection.username,
     connection.password,
-    connection.page,
+    connection.feedHref,
     connection.connected,
   );
+  const changePage = (target: number) => {
+    if (target < connection.page) {
+      connection.previousPage();
+      return;
+    }
+    const next = catalogQuery.data?.pagination?.next;
+    if (next) connection.nextPage(next);
+  };
   const orchestration = useOpdsScreenOrchestration({ connection, downloads });
 
   return (
@@ -45,7 +53,10 @@ const OpdsCatalogScreenContainer: React.FC = () => {
         error={catalogQuery.error?.message ?? null}
         onRetry={() => void catalogQuery.refetch()}
         page={connection.page}
-        onPageChange={connection.changePage}
+        onPageChange={changePage}
+        trail={connection.trail.map((frame, index) => (index === 0 ? "Catalog" : frame.title))}
+        onNavigateTo={connection.goToFeed}
+        onOpenFeed={connection.openFeed}
         downloadStatuses={downloads.downloadStatuses}
         downloadErrors={downloads.downloadErrors}
         downloadLocalPaths={downloads.downloadLocalPaths}

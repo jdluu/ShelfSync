@@ -24,13 +24,12 @@ vi.mock("@/services/opdsClient", () => ({
 }));
 
 describe("opdsQueries.catalog", () => {
-  it("creates query key with URL and page but never credentials", () => {
+  it("creates query key with URL and feed but never credentials", () => {
     const url = "https://example.com/opds";
-    const page = 2;
 
-    const queryKey = opdsQueries.catalog(url, page).queryKey;
+    const queryKey = opdsQueries.catalog(url, `${url}/new`).queryKey;
 
-    expect(queryKey).toEqual(["opds", "catalog", url, "page-2"]);
+    expect(queryKey).toEqual(["opds", "catalog", url, `${url}/new`]);
     expect(queryKey).not.toContain("username");
     expect(queryKey).not.toContain("password");
     expect(queryKey).not.toContain("testuser");
@@ -39,15 +38,18 @@ describe("opdsQueries.catalog", () => {
   });
 
   it("creates unique keys for different URLs", () => {
-    const key1 = opdsQueries.catalog("https://api1.example.com/opds", 1).queryKey;
-    const key2 = opdsQueries.catalog("https://api2.example.com/opds", 1).queryKey;
+    const key1 = opdsQueries.catalog("https://api1.example.com/opds", null).queryKey;
+    const key2 = opdsQueries.catalog("https://api2.example.com/opds", null).queryKey;
 
     expect(key1).not.toEqual(key2);
   });
 
-  it("creates unique keys for different pages", () => {
-    const key1 = opdsQueries.catalog("https://example.com/opds", 1).queryKey;
-    const key2 = opdsQueries.catalog("https://example.com/opds", 2).queryKey;
+  it("creates unique keys for different feeds of one catalog", () => {
+    const key1 = opdsQueries.catalog("https://example.com/opds", null).queryKey;
+    const key2 = opdsQueries.catalog(
+      "https://example.com/opds",
+      "https://example.com/opds?page=2",
+    ).queryKey;
 
     expect(key1).not.toEqual(key2);
   });
@@ -69,7 +71,7 @@ describe("useOpdsCatalog", () => {
     const wrapper = createWrapper(queryClient);
 
     const { result } = renderHook(
-      () => useOpdsCatalog("https://example.com/opds", "testuser", "testpass", 1, false),
+      () => useOpdsCatalog("https://example.com/opds", "testuser", "testpass", null, false),
       { wrapper },
     );
 
@@ -84,7 +86,7 @@ describe("useOpdsCatalog", () => {
     const wrapper = createWrapper(queryClient);
 
     const { result } = renderHook(
-      () => useOpdsCatalog("https://example.com/opds", "", "", 1, true),
+      () => useOpdsCatalog("https://example.com/opds", "", "", null, true),
       { wrapper },
     );
 
@@ -93,7 +95,7 @@ describe("useOpdsCatalog", () => {
       url: "https://example.com/opds",
       username: "",
       password: "",
-      page: 1,
+      feed_url: null,
     });
   });
 
@@ -104,7 +106,7 @@ describe("useOpdsCatalog", () => {
     const wrapper = createWrapper(queryClient);
 
     const { result } = renderHook(
-      () => useOpdsCatalog("https://example.com/opds", "u", "wrong", 1, true),
+      () => useOpdsCatalog("https://example.com/opds", "u", "wrong", null, true),
       { wrapper },
     );
 
@@ -112,10 +114,26 @@ describe("useOpdsCatalog", () => {
     expect(opdsClient.fetchCatalog).toHaveBeenCalledTimes(1);
   });
 
+  it("fetches a linked feed of the catalog", async () => {
+    vi.mocked(opdsClient.fetchCatalog).mockResolvedValue(catalog);
+    const wrapper = createWrapper(queryClient);
+
+    const { result } = renderHook(
+      () =>
+        useOpdsCatalog("https://example.com/opds", "", "", "https://example.com/opds/new", true),
+      { wrapper },
+    );
+
+    await waitFor(() => expect(result.current.data).toEqual(catalog));
+    expect(opdsClient.fetchCatalog).toHaveBeenCalledWith(
+      expect.objectContaining({ feed_url: "https://example.com/opds/new" }),
+    );
+  });
+
   it("is disabled when URL is empty", () => {
     const wrapper = createWrapper(queryClient);
 
-    const { result } = renderHook(() => useOpdsCatalog("", "testuser", "testpass", 1, true), {
+    const { result } = renderHook(() => useOpdsCatalog("", "testuser", "testpass", null, true), {
       wrapper,
     });
 

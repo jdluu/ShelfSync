@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import OpdsCatalogScreenContainer from "@/features/opds/OpdsCatalogScreenContainer";
@@ -148,7 +148,7 @@ describe("OpdsCatalogScreenContainer", () => {
         url: CATALOG_URL,
         username: "alice",
         password: "secret",
-        page: 1,
+        feed_url: null,
       });
 
       await waitFor(() => {
@@ -157,7 +157,7 @@ describe("OpdsCatalogScreenContainer", () => {
       expect(
         view.queryClient
           .getQueryCache()
-          .find({ queryKey: ["opds", "catalog", CATALOG_URL, "page-1"] }),
+          .find({ queryKey: ["opds", "catalog", CATALOG_URL, "root"] }),
       ).toBeDefined();
     });
 
@@ -183,37 +183,65 @@ describe("OpdsCatalogScreenContainer", () => {
   });
 
   describe("pagination", () => {
-    it("refetches with the new page key on increment and decrement", async () => {
-      const { queryClient } = renderContainer();
-
+    it("follows the feed's next link and returns to the previous page", async () => {
+      renderContainer();
       await connectThroughForm(createCatalog());
-      await waitFor(() => {
-        expect(screen.queryByText("Dune")).not.toBeNull();
-      });
+      await screen.findByText("Dune");
 
+      vi.mocked(opdsClient.fetchCatalog).mockResolvedValueOnce(
+        createCatalog({
+          publications: [createPublication({ id: "pub-2", title: "Emma" })],
+          pagination: { page: 1, size: 20, total: 40, next: null },
+        }),
+      );
       fireEvent.click(screen.getByRole("button", { name: "Next page" }));
 
-      await waitFor(() => {
-        expect(opdsClient.fetchCatalog).toHaveBeenCalledTimes(2);
+      expect(await screen.findByText("Emma")).not.toBeNull();
+      expect(vi.mocked(opdsClient.fetchCatalog).mock.calls[1]?.[0]).toMatchObject({
+        feed_url: `${CATALOG_URL}?page=2`,
       });
-      expect(vi.mocked(opdsClient.fetchCatalog).mock.calls[1]?.[0]).toMatchObject({ page: 2 });
-      const pageTwoEntry = queryClient
-        .getQueryCache()
-        .find({ queryKey: ["opds", "catalog", CATALOG_URL, "page-2"] });
-      expect(pageTwoEntry).toBeDefined();
+      expect(screen.getByText("Page 2 of 2")).not.toBeNull();
 
-      await waitFor(() => {
-        const previousButton = screen.getByRole("button", {
-          name: "Previous page",
-        }) as HTMLButtonElement;
-        expect(previousButton.disabled).toBe(false);
-      });
       fireEvent.click(screen.getByRole("button", { name: "Previous page" }));
 
-      await waitFor(() => {
-        expect(opdsClient.fetchCatalog).toHaveBeenCalledTimes(3);
+      // Page 1 is still cached, so going back is instant.
+      expect(await screen.findByText("Dune")).not.toBeNull();
+      expect(screen.getByText("Page 1 of 2")).not.toBeNull();
+    });
+
+    it("opens a navigation entry inside the app and returns through the breadcrumb", async () => {
+      renderContainer();
+      await connectThroughForm(
+        createCatalog({
+          title: "Library Root",
+          publications: [],
+          pagination: null,
+          navigation: [
+            {
+              id: "urn:new",
+              title: "New Releases",
+              href: `${CATALOG_URL}/new`,
+              summary: "Latest additions",
+            },
+          ],
+        }),
+      );
+
+      vi.mocked(opdsClient.fetchCatalog).mockResolvedValueOnce(
+        createCatalog({ title: "New Releases" }),
+      );
+      fireEvent.click(await screen.findByRole("button", { name: /New Releases/ }));
+
+      expect(await screen.findByText("Dune")).not.toBeNull();
+      expect(vi.mocked(opdsClient.fetchCatalog).mock.calls[1]?.[0]).toMatchObject({
+        feed_url: `${CATALOG_URL}/new`,
       });
-      expect(vi.mocked(opdsClient.fetchCatalog).mock.calls[2]?.[0]).toMatchObject({ page: 1 });
+
+      const breadcrumb = screen.getByRole("navigation", { name: "Breadcrumb" });
+      fireEvent.click(within(breadcrumb).getByRole("button", { name: "Catalog" }));
+
+      expect(await screen.findByRole("heading", { name: "Library Root" })).not.toBeNull();
+      expect(screen.queryByRole("navigation", { name: "Breadcrumb" })).toBeNull();
     });
   });
 
