@@ -200,6 +200,28 @@ impl CatalogConfig {
         parsed.as_origin_string()
     }
 
+    /// True when the catalog was configured with a username or password.
+    pub fn has_credentials(&self) -> bool {
+        !self.username.is_empty() || !self.password.is_empty()
+    }
+
+    /// The HTTP Basic `Authorization` value to send to `url`, if any.
+    ///
+    /// Credentials only ever go to the catalog's own origin, and public
+    /// catalogs (no username or password) get no header at all: some servers
+    /// reject an empty `Basic Og==` instead of treating it as anonymous.
+    pub fn basic_auth_header_for(&self, url: &Url) -> Option<reqwest::header::HeaderValue> {
+        use base64::Engine;
+        if !self.has_credentials() || !origin_matches(url, &self.origin()) {
+            return None;
+        }
+        let encoded = base64::engine::general_purpose::STANDARD
+            .encode(format!("{}:{}", self.username, self.password));
+        let mut value = reqwest::header::HeaderValue::from_str(&format!("Basic {encoded}")).ok()?;
+        value.set_sensitive(true);
+        Some(value)
+    }
+
     pub fn base_url(&self) -> String {
         self.url.as_str().trim_end_matches('/').to_string() + "/"
     }
@@ -393,6 +415,23 @@ pub fn origin_matches(url: &Url, expected_origin: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn basic_auth_is_sent_only_with_credentials_and_only_to_the_catalog_origin() {
+        let url = Url::parse("https://books.example/opds").unwrap();
+        let same_origin = Url::parse("https://books.example/download/1.epub").unwrap();
+        let other_origin = Url::parse("https://cdn.example/1.epub").unwrap();
+
+        let private = CatalogConfig::new("opds", url.clone(), "user", "pass".to_string()).unwrap();
+        let header = private.basic_auth_header_for(&same_origin).unwrap();
+        assert_eq!(header.to_str().unwrap(), "Basic dXNlcjpwYXNz");
+        assert!(header.is_sensitive());
+        assert!(private.basic_auth_header_for(&other_origin).is_none());
+
+        let public = CatalogConfig::new("opds", url, "", String::new()).unwrap();
+        assert!(!public.has_credentials());
+        assert!(public.basic_auth_header_for(&same_origin).is_none());
+    }
 
     #[test]
     fn test_catalog_config_valid_url() {

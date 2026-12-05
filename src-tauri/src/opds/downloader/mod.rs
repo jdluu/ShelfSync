@@ -82,14 +82,8 @@ impl DownloadContext {
     fn build_headers(&self, url: &url::Url) -> HeaderMap {
         let mut headers = HeaderMap::new();
 
-        if origin_matches(url, &self.config.origin()) {
-            use base64::Engine;
-            let credentials = format!("{}:{}", self.config.username, self.config.password);
-            let encoded = base64::engine::general_purpose::STANDARD.encode(credentials);
-            headers.insert(
-                AUTHORIZATION,
-                HeaderValue::from_str(&format!("Basic {}", encoded)).unwrap(),
-            );
+        if let Some(auth) = self.config.basic_auth_header_for(url) {
+            headers.insert(AUTHORIZATION, auth);
         }
 
         headers.insert(CONTENT_TYPE, HeaderValue::from_static("application/xml"));
