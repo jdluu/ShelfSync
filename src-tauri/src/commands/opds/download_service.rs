@@ -47,11 +47,7 @@ pub(crate) fn prepare_download_setup(
     let config = CatalogConfig::new("download", parsed_url, username, password.to_string())
         .map_err(|e| AppError::OpdsTransport(e.to_string()))?;
 
-    let client = reqwest::Client::builder()
-        .timeout(std::time::Duration::from_secs(30))
-        .redirect(reqwest::redirect::Policy::none())
-        .use_rustls_tls()
-        .build()
+    let client = crate::opds::download_http_client()
         .map_err(|e| AppError::OpdsTransport(format!("Failed to build HTTP client: {}", e)))?;
 
     let context = DownloadContext::new(client, config);

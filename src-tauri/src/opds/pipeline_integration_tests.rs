@@ -9,7 +9,6 @@
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
 
 use axum::body::Body;
 use axum::http::StatusCode;
@@ -22,7 +21,7 @@ use url::Url;
 use super::downloader::download_file_with_verifier;
 use super::{
     download_file, sha256_file, CatalogConfig, ContentVerifier, DownloadContext, DownloadError,
-    DownloadPlan, ProgressCallback, Sha256Verifier, DEFAULT_DOWNLOAD_TIMEOUT_SECS, MEDIA_TYPE_EPUB,
+    DownloadPlan, ProgressCallback, Sha256Verifier, MEDIA_TYPE_EPUB,
 };
 
 const EPUB_CONTENT_TYPE: &str = "application/epub+zip";
@@ -54,12 +53,7 @@ fn create_download_context(base_url: &str) -> DownloadContext {
         "testpass".to_string(),
     )
     .unwrap();
-    let client = reqwest::Client::builder()
-        .timeout(Duration::from_secs(DEFAULT_DOWNLOAD_TIMEOUT_SECS))
-        .redirect(reqwest::redirect::Policy::none())
-        .use_rustls_tls()
-        .build()
-        .unwrap();
+    let client = crate::opds::download_http_client().unwrap();
     DownloadContext::new(client, config)
 }
 
