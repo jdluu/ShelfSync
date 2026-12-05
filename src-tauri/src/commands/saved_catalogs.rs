@@ -18,7 +18,7 @@ struct CatalogStoreData {
 }
 
 /// List all saved OPDS catalog metadata (credentials excluded).
-#[command]
+#[command(rename_all = "snake_case")]
 pub fn opds_list_saved_catalogs(app: tauri::AppHandle) -> Result<Vec<SavedCatalog>, String> {
     match app.store("shelfsync_settings.json") {
         Ok(store) => {
@@ -33,7 +33,7 @@ pub fn opds_list_saved_catalogs(app: tauri::AppHandle) -> Result<Vec<SavedCatalo
 }
 
 /// Save a catalog to the persistent store. Returns the full record.
-#[command]
+#[command(rename_all = "snake_case")]
 pub fn opds_save_catalog(
     app: tauri::AppHandle,
     name: String,
@@ -52,7 +52,7 @@ pub fn opds_save_catalog(
 }
 
 /// Delete a catalog by id.
-#[command]
+#[command(rename_all = "snake_case")]
 pub fn opds_delete_catalog(app: tauri::AppHandle, id: String) -> Result<bool, String> {
     let store = app
         .store("shelfsync_settings.json")

@@ -3,7 +3,7 @@ use crate::opds::{Catalog, CatalogConfig, ClientPagination, OpdsClient};
 use tauri::command;
 use url::Url;
 
-#[command]
+#[command(rename_all = "snake_case")]
 pub async fn fetch_opds_catalog(
     url: String,
     username: String,

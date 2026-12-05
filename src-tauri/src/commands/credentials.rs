@@ -20,7 +20,7 @@ fn account_from_parts(provider: String, origin: String, username: String) -> Cre
     CredentialAccount::new(provider.trim(), origin.trim(), username.trim())
 }
 
-#[command]
+#[command(rename_all = "snake_case")]
 pub fn opds_save_credential(
     store: tauri::State<'_, SharedCredentialStore>,
     provider: String,
@@ -34,7 +34,7 @@ pub fn opds_save_credential(
     Ok(())
 }
 
-#[command]
+#[command(rename_all = "snake_case")]
 pub fn opds_load_credential(
     store: tauri::State<'_, SharedCredentialStore>,
     provider: String,
@@ -45,7 +45,7 @@ pub fn opds_load_credential(
     Ok(store.load(&account)?)
 }
 
-#[command]
+#[command(rename_all = "snake_case")]
 pub fn opds_delete_credential(
     store: tauri::State<'_, SharedCredentialStore>,
     provider: String,

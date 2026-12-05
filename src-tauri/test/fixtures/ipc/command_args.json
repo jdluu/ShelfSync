@@ -1,0 +1,39 @@
+{
+  "fetch_opds_catalog": {
+    "url": "not a url",
+    "username": "",
+    "password": "",
+    "page": 2,
+    "page_size": 20
+  },
+  "download_opds_publication": {
+    "catalog_url": "not a url",
+    "username": "",
+    "password": "",
+    "publication": {
+      "id": "urn:uuid:dune",
+      "title": "Dune",
+      "authors": ["Frank Herbert"],
+      "languages": [],
+      "categories": [],
+      "relations": [],
+      "descriptions": [],
+      "identifiers": {},
+      "links": [{ "href": "https://example.com/dune.epub", "media_type": "application/epub+zip" }]
+    }
+  },
+  "opds_cancel_download": {
+    "publication_id": "urn:uuid:dune"
+  },
+  "refresh_offline_library": {
+    "catalog_url": "not a url",
+    "username": "",
+    "password": ""
+  },
+  "delete_offline_content": {
+    "revision_id": 1
+  },
+  "check_download_space": {
+    "required_bytes": 1
+  }
+}
