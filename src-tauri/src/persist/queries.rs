@@ -445,28 +445,3 @@ pub fn purge_stale_jobs(conn: &Connection, older_than_unix: i64) -> Result<usize
     )?;
     Ok(removed)
 }
-
-pub fn latest_job_for_revision(
-    conn: &Connection,
-    revision_id: i64,
-) -> Result<Option<StoredDownloadJob>, PersistError> {
-    let found = conn
-        .query_row(
-            &format!(
-                "SELECT {JOB_COLUMNS} FROM download_job
-                 WHERE revision_id = ?1 ORDER BY id DESC LIMIT 1"
-            ),
-            params![revision_id],
-            row_to_download_job,
-        )
-        .optional()?;
-    Ok(found)
-}
-
-pub fn catalog_account_ids(conn: &Connection) -> Result<Vec<i64>, PersistError> {
-    let mut stmt = conn.prepare("SELECT id FROM catalog_account ORDER BY id")?;
-    let ids = stmt
-        .query_map([], |row| row.get(0))?
-        .collect::<Result<Vec<_>, _>>()?;
-    Ok(ids)
-}
