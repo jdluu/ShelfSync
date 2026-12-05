@@ -241,8 +241,7 @@ describe("OpdsPublicationCard with download props", () => {
       />,
     );
 
-    const button = screen.getByRole("button", { name: "Select download format" });
-    expect(button).not.toBeNull();
+    expect(screen.getByRole("button", { name: "Download Test Book as EPUB" })).not.toBeNull();
   });
 
   it("shows format selection dropdown", () => {
@@ -291,7 +290,7 @@ describe("OpdsPublicationCard with download props", () => {
     expect(screen.getByRole("option", { name: "PDF" })).not.toBeNull();
   });
 
-  it("shows download button after format selection", () => {
+  it("offers the only format without asking for a choice", () => {
     const onDownload = vi.fn();
 
     render(
@@ -305,10 +304,10 @@ describe("OpdsPublicationCard with download props", () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "Select download format" }));
-    fireEvent.click(screen.getByRole("option", { name: "EPUB" }));
-
     expect(screen.getByRole("button", { name: "Download Test Book as EPUB" })).not.toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Selected format: EPUB, change format" }),
+    ).not.toBeNull();
   });
 
   it("calls onDownload when download button clicked", async () => {
@@ -329,8 +328,6 @@ describe("OpdsPublicationCard with download props", () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "Select download format" }));
-    fireEvent.click(screen.getByRole("option", { name: "EPUB" }));
     fireEvent.click(screen.getByRole("button", { name: "Download Test Book as EPUB" }));
 
     await new Promise((resolve) => setTimeout(resolve, 0));
@@ -393,8 +390,35 @@ describe("OpdsPublicationCard with download props", () => {
 
     expect(screen.getByText(/download failed/i)).not.toBeNull();
     expect(screen.getByText(/Network error/i)).not.toBeNull();
-    const button = screen.getByRole("button", { name: "Select download format" });
+    const button = screen.getByRole("button", { name: "Download Test Book as EPUB" });
     expect(button.hasAttribute("disabled")).toBe(false);
+  });
+
+  it("lets the user try a failed download again", () => {
+    const onDownload = vi.fn().mockResolvedValue({
+      localPath: "/path/book.epub",
+      mediaType: "application/epub+zip",
+    });
+    render(
+      <OpdsPublicationCard
+        publication={createMockPublication({
+          title: "Test Book",
+          links: [{ href: "https://example.com/book.epub", media_type: "application/epub+zip" }],
+        })}
+        catalogUrl="https://example.com/opds"
+        onDownload={onDownload}
+        downloadStatus="failed"
+        downloadErrorMessage="Download failed: Network error"
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Download Test Book as EPUB" }));
+
+    expect(onDownload).toHaveBeenCalledWith(
+      expect.objectContaining({ catalogUrl: "https://example.com/opds" }),
+      expect.objectContaining({ title: "Test Book" }),
+      "application/epub+zip",
+    );
   });
 
   it("preserves existing format tags when download props absent", () => {
