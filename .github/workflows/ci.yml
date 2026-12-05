@@ -13,7 +13,7 @@ concurrency:
 jobs:
   frontend:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       # Version comes from packageManager in package.json.
@@ -34,6 +34,17 @@ jobs:
         run: pnpm build
       - name: test
         run: pnpm vitest run
+      - name: install Playwright browser
+        run: pnpm exec playwright install --with-deps chromium
+      - name: end-to-end
+        run: pnpm test:e2e
+      - name: upload e2e traces
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-traces
+          path: test-results/
+          retention-days: 7
 
   rust:
     runs-on: ubuntu-latest
