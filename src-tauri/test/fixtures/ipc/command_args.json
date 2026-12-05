@@ -33,6 +33,9 @@
   "delete_offline_content": {
     "revision_id": 1
   },
+  "open_offline_content": {
+    "revision_id": 1
+  },
   "check_download_space": {
     "required_bytes": 1
   }

@@ -105,6 +105,7 @@ pub fn run() {
             crate::commands::offline::list_offline_library,
             crate::commands::offline::refresh_offline_library,
             crate::commands::offline::delete_offline_content,
+            crate::commands::offline::open_offline_content,
             crate::commands::offline::check_download_space,
             crate::commands::credentials::opds_save_credential,
             crate::commands::credentials::opds_load_credential,

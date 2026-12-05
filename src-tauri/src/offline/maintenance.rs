@@ -126,6 +126,8 @@ pub enum DeleteLocalError {
     RevisionNotFound(i64),
     #[error("revision {0} has no local file recorded")]
     NoLocalFile(i64),
+    #[error("the local file for revision {0} is missing; download it again")]
+    MissingFile(i64),
     #[error("persistence failed: {0}")]
     Persist(#[from] PersistError),
     #[error("{0}")]
@@ -138,6 +140,38 @@ pub struct DeletedContent {
     pub deleted_file: bool,
 }
 
+/// Resolves the stored file of one revision to an absolute path, re-validating
+/// that the recorded relative path stays inside the content root.
+async fn stored_content_path(
+    store: &LibraryStore,
+    content_root: &Path,
+    revision_id: i64,
+) -> Result<PathBuf, DeleteLocalError> {
+    let revision = store
+        .get_revision(revision_id)
+        .await?
+        .ok_or(DeleteLocalError::RevisionNotFound(revision_id))?;
+    let relative = revision
+        .local_relative_path
+        .ok_or(DeleteLocalError::NoLocalFile(revision_id))?;
+    validate_relative_path(&relative)?;
+    Ok(safe_join(content_root, Path::new(&relative))?)
+}
+
+/// The absolute path of a revision's downloaded file, for opening it in
+/// another app. Fails when nothing is recorded or the file is gone.
+pub async fn local_content_path(
+    store: &LibraryStore,
+    content_root: &Path,
+    revision_id: i64,
+) -> Result<PathBuf, DeleteLocalError> {
+    let path = stored_content_path(store, content_root, revision_id).await?;
+    if !path.is_file() {
+        return Err(DeleteLocalError::MissingFile(revision_id));
+    }
+    Ok(path)
+}
+
 /// Deletes the local file of one revision after re-validating that the stored
 /// relative path stays inside the content root. The database pointer is cleared
 /// even when the file is already gone so records do not reference missing data.
@@ -146,16 +180,7 @@ pub async fn delete_local_content(
     content_root: &Path,
     revision_id: i64,
 ) -> Result<DeletedContent, DeleteLocalError> {
-    let revision = store
-        .get_revision(revision_id)
-        .await?
-        .ok_or(DeleteLocalError::RevisionNotFound(revision_id))?;
-    let relative = revision
-        .local_relative_path
-        .ok_or(DeleteLocalError::NoLocalFile(revision_id))?;
-
-    validate_relative_path(&relative)?;
-    let target = safe_join(content_root, Path::new(&relative))?;
+    let target = stored_content_path(store, content_root, revision_id).await?;
     let deleted_file = safe_remove_within_root(content_root, &target)?;
 
     store.clear_revision_local_path(revision_id).await?;
@@ -322,6 +347,94 @@ mod tests {
             .unwrap();
         assert_eq!(again.recovered_jobs, 0);
         assert!(again.removed_part_files.is_empty());
+    }
+
+    /// A completed download recorded at `books/book-1.epub`; returns its revision id.
+    async fn completed_revision(store: &LibraryStore) -> i64 {
+        let account = store
+            .ensure_catalog_account(
+                "opds".to_string(),
+                "https://books.example.com".to_string(),
+                String::new(),
+            )
+            .await
+            .unwrap();
+        let upsert = store
+            .upsert_publication(crate::persist::PublicationInput {
+                account_id: account.id,
+                provider: "opds".to_string(),
+                canonical_id: "book-1".to_string(),
+                metadata_json: r#"{"title":"First"}"#.to_string(),
+            })
+            .await
+            .unwrap();
+        let acquisition = store
+            .upsert_acquisition(crate::persist::AcquisitionInput {
+                publication_id: upsert.publication.id,
+                media_type: "application/epub+zip".to_string(),
+                canonical_url: "https://books.example.com/download/book-1.epub".to_string(),
+            })
+            .await
+            .unwrap();
+        let revision = store
+            .create_file_revision(crate::persist::RevisionInput {
+                acquisition_id: acquisition.acquisition.id,
+                expected_length: None,
+                expected_hash: None,
+                hash_algorithm: None,
+                local_relative_path: None,
+            })
+            .await
+            .unwrap();
+        let job = store.create_download_job(revision.id).await.unwrap();
+        store
+            .set_job_state(job.id, crate::persist::JobState::Running, None)
+            .await
+            .unwrap();
+        store
+            .complete_download(revision.id, "books/book-1.epub".to_string(), job.id)
+            .await
+            .unwrap();
+        revision.id
+    }
+
+    #[tokio::test]
+    async fn local_content_path_resolves_a_downloaded_file_inside_the_root() {
+        let dir = tempdir().unwrap();
+        let store = LibraryStore::open(dir.path().join("client.db"))
+            .await
+            .unwrap();
+        let content_root = dir.path().join("content");
+        let revision_id = completed_revision(&store).await;
+        let target = content_root.join("books").join("book-1.epub");
+        write_file(&target, b"verified epub");
+
+        let path = local_content_path(&store, &content_root, revision_id)
+            .await
+            .unwrap();
+        assert_eq!(path, target);
+    }
+
+    #[tokio::test]
+    async fn local_content_path_reports_a_missing_file() {
+        let dir = tempdir().unwrap();
+        let store = LibraryStore::open(dir.path().join("client.db"))
+            .await
+            .unwrap();
+        let content_root = dir.path().join("content");
+        std::fs::create_dir_all(&content_root).unwrap();
+        let revision_id = completed_revision(&store).await;
+
+        let err = local_content_path(&store, &content_root, revision_id)
+            .await
+            .unwrap_err();
+        assert!(matches!(err, DeleteLocalError::MissingFile(id) if id == revision_id));
+        assert!(matches!(
+            local_content_path(&store, &content_root, revision_id + 999)
+                .await
+                .unwrap_err(),
+            DeleteLocalError::RevisionNotFound(_)
+        ));
     }
 
     #[tokio::test]
