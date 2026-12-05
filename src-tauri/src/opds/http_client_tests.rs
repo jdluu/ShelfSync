@@ -305,4 +305,36 @@ mod tests {
         let size_count = url_str.matches("size=").count();
         assert_eq!(size_count, 1, "size should not be duplicated");
     }
+
+    /// A public catalog that, like some real servers, refuses any request
+    /// carrying an Authorization header.
+    fn strict_public_catalog() -> Router {
+        let feed = include_str!("../../test/fixtures/opds/root_catalog.xml");
+        Router::new().route(
+            "/opds",
+            get(move |headers: axum::http::HeaderMap| async move {
+                if headers.contains_key(axum::http::header::AUTHORIZATION) {
+                    (StatusCode::UNAUTHORIZED, String::new())
+                } else {
+                    (StatusCode::OK, feed.to_string())
+                }
+            }),
+        )
+    }
+
+    #[tokio::test]
+    async fn public_catalog_loads_without_credentials() {
+        let server = TestServer::builder()
+            .http_transport()
+            .build(strict_public_catalog());
+        let url = server.server_url("/opds").unwrap();
+
+        let client = OpdsClient::new(make_test_config(url.as_str(), "", String::new())).unwrap();
+        let catalog = client
+            .fetch_catalog()
+            .await
+            .expect("an anonymous request must not send an Authorization header");
+
+        assert_eq!(catalog.title, "Grimmory OPDS");
+    }
 }

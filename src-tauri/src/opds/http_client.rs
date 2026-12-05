@@ -2,7 +2,6 @@ use crate::opds::errors::OpdsTransportError;
 use crate::opds::parser::parse_catalog_from_str;
 use crate::opds::transport::{origin_matches, DEFAULT_PAGE_SIZE, MAX_FEED_SIZE, MAX_PAGE_SIZE};
 use crate::opds::{Catalog, CatalogConfig, Pagination};
-use base64::Engine;
 use reqwest::header::{HeaderMap, HeaderValue, AUTHORIZATION, CONTENT_TYPE};
 use reqwest::{Client, Response, StatusCode};
 use std::time::Duration;
@@ -89,14 +88,8 @@ impl OpdsClient {
     fn build_headers(&self, url: &Url) -> HeaderMap {
         let mut headers = HeaderMap::new();
 
-        let config_origin = self.config.origin();
-        if origin_matches(url, &config_origin) {
-            let credentials = format!("{}:{}", self.config.username, self.config.password);
-            let encoded = base64::engine::general_purpose::STANDARD.encode(credentials);
-            headers.insert(
-                AUTHORIZATION,
-                HeaderValue::from_str(&format!("Basic {}", encoded)).unwrap(),
-            );
+        if let Some(auth) = self.config.basic_auth_header_for(url) {
+            headers.insert(AUTHORIZATION, auth);
         }
 
         headers.insert(CONTENT_TYPE, HeaderValue::from_static("application/xml"));

@@ -4,6 +4,11 @@ import { SavedCatalogsManager } from "@/features/opds/SavedCatalogsManager";
 import type { SavedCatalog } from "@/services/savedCatalogs";
 import { savedCatalogsService } from "@/services/savedCatalogs";
 
+const removeCredential = vi.hoisted(() => vi.fn().mockResolvedValue(undefined));
+vi.mock("@/services/credentials", () => ({
+  credentialsService: { remove: removeCredential },
+}));
+
 vi.mock("@/services/savedCatalogs", () => ({
   savedCatalogsService: {
     list: vi.fn(),
@@ -162,5 +167,17 @@ describe("SavedCatalogsManager", () => {
     await waitFor(() => {
       expect(typeTheoryRemove.hasAttribute("disabled")).toBe(false);
     });
+  });
+
+  it("forgets the stored password when a catalog is removed", async () => {
+    vi.mocked(savedCatalogsService.delete).mockResolvedValue(true);
+    await renderManager();
+
+    await act(async () => {
+      fireEvent.click(removeButton("Type Theory"));
+    });
+
+    expect(savedCatalogsService.delete).toHaveBeenCalledWith("cat-1");
+    expect(removeCredential).toHaveBeenCalledWith("https://type-theory.example/opds", "alice");
   });
 });

@@ -514,3 +514,33 @@ describe("OpdsCatalogScreen credential persistence", () => {
     expect(localStorage.length).toBe(0);
   });
 });
+
+describe("OpdsCatalogScreen credential prompt", () => {
+  it("shows why a password is needed and focuses the password field", () => {
+    render(
+      <OpdsCatalogScreen
+        url="https://books.example/opds"
+        onUrlChange={vi.fn()}
+        username="alice"
+        onUsernameChange={vi.fn()}
+        password=""
+        onPasswordChange={vi.fn()}
+        connected={false}
+        onConnect={vi.fn()}
+        onDisconnect={vi.fn()}
+        loading={false}
+        error={null}
+        page={1}
+        onPageChange={vi.fn()}
+        contentRoot="/downloads/opds"
+        onContentRootChange={vi.fn()}
+        credentialNotice="Enter the password for alice to connect."
+      />,
+    );
+
+    const password = screen.getByLabelText(/password/i);
+    expect(screen.getByRole("status").textContent).toBe("Enter the password for alice to connect.");
+    expect(document.activeElement).toBe(password);
+    expect(password.getAttribute("aria-describedby")).toBe("opds-credential-notice");
+  });
+});
