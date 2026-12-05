@@ -404,7 +404,7 @@ describe("opdsClient.getPreferredFormat", () => {
   });
 });
 
-describe("opdsClient.onDownloadProgress (non-Tauri)", () => {
+describe("opdsClient.onAnyDownloadProgress (non-Tauri)", () => {
   beforeEach(() => {
     vi.mocked(tauri.isTauri).mockReturnValue(false);
   });
@@ -414,7 +414,7 @@ describe("opdsClient.onDownloadProgress (non-Tauri)", () => {
   });
 
   it("returns a no-op cleanup function in browser", () => {
-    const cleanup = opdsClient.onDownloadProgress("pub-1", vi.fn());
+    const cleanup = opdsClient.onAnyDownloadProgress(vi.fn());
 
     expect(typeof cleanup).toBe("function");
     expect(() => cleanup()).not.toThrow();

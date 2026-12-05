@@ -83,10 +83,11 @@ export const opdsClient = {
     }));
   },
 
-  onDownloadProgress: (
-    publicationId: string,
-    callback: (progress: DownloadProgress) => void,
-  ): (() => void) => {
+  /**
+   * Subscribes to progress events for every download. Returns an unsubscribe
+   * function; events arriving after it is called are ignored.
+   */
+  onAnyDownloadProgress: (callback: (progress: DownloadProgress) => void): (() => void) => {
     if (!isTauri()) {
       return () => {};
     }
@@ -94,39 +95,32 @@ export const opdsClient = {
     let active = true;
     let unlisten: (() => void) | undefined;
 
-    const setupListener = async () => {
-      unlisten = await listen<DownloadProgressEvent>(OPDS_DOWNLOAD_PROGRESS_EVENT, (event) => {
-        if (!active) {
-          return;
-        }
-        if (event.payload.publication_id !== publicationId) {
-          return;
-        }
-
-        const { status, bytes_received, total_bytes } = event.payload;
-
-        const normalizedStatus: DownloadProgress["status"] =
-          status.toLowerCase() as DownloadProgress["status"];
-
-        callback({
-          publicationId: event.payload.publication_id,
-          bytesReceived: bytes_received,
-          totalBytes: total_bytes,
-          status: normalizedStatus,
-          error: normalizedStatus === "failed" ? event.payload.title : undefined,
-        });
+    void listen<DownloadProgressEvent>(OPDS_DOWNLOAD_PROGRESS_EVENT, (event) => {
+      if (!active) return;
+      const { publication_id, status, bytes_received, total_bytes } = event.payload;
+      callback({
+        publicationId: publication_id,
+        bytesReceived: bytes_received,
+        totalBytes: total_bytes,
+        status: status.toLowerCase() as DownloadProgress["status"],
       });
-    };
-
-    setupListener();
+    }).then((stop) => {
+      if (active) {
+        unlisten = stop;
+      } else {
+        stop();
+      }
+    });
 
     return () => {
       active = false;
-      if (unlisten) {
-        unlisten();
-      }
+      unlisten?.();
     };
   },
+
+  /** Asks the backend to stop an in-flight download. Resolves false when none matched. */
+  cancelDownload: (publicationId: string): Promise<boolean> =>
+    safeInvoke<boolean>("opds_cancel_download", { publication_id: publicationId }, false),
 
   getAvailableFormats: (publication: Publication): AcquisitionFormat[] => {
     return getDownloadableFormats(publication);

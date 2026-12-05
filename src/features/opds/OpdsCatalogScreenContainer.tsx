@@ -6,13 +6,9 @@ import { SavedCatalogsManager } from "./SavedCatalogsManager";
 import { useCatalogConnection } from "./useCatalogConnection";
 import { useDownloadRegistry } from "./useDownloadRegistry";
 import { useOfflineLibraryState } from "./useOfflineLibraryState";
-import { useOpdsDownload } from "./useOpdsDownload";
 import { useOpdsScreenOrchestration } from "./useOpdsScreenOrchestration";
 
 const OpdsCatalogScreenContainer: React.FC = () => {
-  const { status, error, localPath, mediaType, progress, startDownload, cancelDownload } =
-    useOpdsDownload();
-
   const connection = useCatalogConnection();
   const offline = useOfflineLibraryState({
     connected: connection.connected,
@@ -21,12 +17,6 @@ const OpdsCatalogScreenContainer: React.FC = () => {
     password: connection.password,
   });
   const downloads = useDownloadRegistry({
-    status,
-    error,
-    localPath,
-    mediaType,
-    progress,
-    startDownload,
     onSettled: offline.refreshLibrarySnapshot,
   });
   const catalogQuery = useOpdsCatalog(
@@ -60,7 +50,7 @@ const OpdsCatalogScreenContainer: React.FC = () => {
         downloadLocalPaths={downloads.downloadLocalPaths}
         downloadProgress={downloads.downloadProgressPercents}
         onDownload={downloads.handleDownload}
-        onCancelDownload={cancelDownload}
+        onCancelDownload={downloads.cancelDownload}
         libraryInfoByPublicationId={offline.libraryInfoByPublicationId}
         deletingRevisionId={offline.deletingRevisionId}
         onDeleteLocal={offline.handleDeleteLocal}
@@ -83,7 +73,10 @@ const OpdsCatalogScreenContainer: React.FC = () => {
           transientUsername={connection.username}
           transientPassword={connection.password}
           onDownload={downloads.handleDownload}
-          onCancelDownload={cancelDownload}
+          onCancelDownload={() =>
+            orchestration.detailPublication &&
+            downloads.cancelDownload(orchestration.detailPublication.id)
+          }
           downloadStatus={downloads.downloadStatuses[orchestration.detailPublication.id]}
           downloadProgress={downloads.downloadProgressPercents[orchestration.detailPublication.id]}
           downloadErrorMessage={downloads.downloadErrors[orchestration.detailPublication.id]}

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { opdsClient } from "@/services/opdsClient";
 import type {
   DownloadConfig,
   DownloadProgress,
@@ -7,113 +8,111 @@ import type {
   MediaType,
   Publication,
 } from "@/types/opds";
-
-interface PendingDownloadResult {
-  publicationId: string;
-  format: MediaType;
-  resolve: (result: DownloadResult) => void;
-}
+import { formatOpdsErrorMessage } from "@/utils/notifyOpdsError";
 
 export interface UseDownloadRegistryParams {
-  /** Single-flight download channel (from useOpdsDownload). */
-  status: DownloadStatus;
-  error: string | null;
-  localPath: string | null;
-  mediaType: MediaType | null;
-  progress: DownloadProgress | null;
-  startDownload: (
-    config: DownloadConfig,
-    publication: Publication,
-    format: MediaType,
-  ) => Promise<void>;
-  /** Invoked whenever a tracked download settles (completes or fails). */
+  /** Invoked whenever a download settles (completes or fails), not on cancel. */
   onSettled?: () => void | Promise<void>;
 }
 
+type Entry<T> = Record<string, T>;
+
+function without<T>(record: Entry<T>, key: string): Entry<T> {
+  const { [key]: _removed, ...rest } = record;
+  return rest;
+}
+
+export function progressPercent(progress: DownloadProgress): number | null {
+  const { bytesReceived, totalBytes } = progress;
+  if (!totalBytes || totalBytes <= 0) return null;
+  return Math.min(100, Math.max(0, Math.round((bytesReceived / totalBytes) * 100)));
+}
+
 /**
- * Per-publication download state machine: mirrors the single-flight
- * useOpdsDownload channel into per-id status/error/path/progress maps and
- * hands each caller of handleDownload its own resolved DownloadResult.
+ * Per-publication download state. Any number of downloads can run at once;
+ * each keeps its own status, progress, error, and local path, and cancelling
+ * one never touches another.
  */
-export function useDownloadRegistry({
-  status,
-  error,
-  localPath,
-  mediaType,
-  progress,
-  startDownload,
-  onSettled,
-}: UseDownloadRegistryParams) {
-  const [downloadStatuses, setDownloadStatuses] = useState<Record<string, DownloadStatus>>({});
-  const [downloadErrors, setDownloadErrors] = useState<Record<string, string | null>>({});
-  const [downloadLocalPaths, setDownloadLocalPaths] = useState<Record<string, string | null>>({});
-  const [downloadProgressPercents, setDownloadProgressPercents] = useState<
-    Record<string, number | null>
-  >({});
+export function useDownloadRegistry({ onSettled }: UseDownloadRegistryParams = {}) {
+  const [downloadStatuses, setDownloadStatuses] = useState<Entry<DownloadStatus>>({});
+  const [downloadErrors, setDownloadErrors] = useState<Entry<string | null>>({});
+  const [downloadLocalPaths, setDownloadLocalPaths] = useState<Entry<string | null>>({});
+  const [downloadProgressPercents, setDownloadProgressPercents] = useState<Entry<number | null>>(
+    {},
+  );
 
-  const activeDownloadIdRef = useRef<string | null>(null);
-  const pendingResultRef = useRef<PendingDownloadResult | null>(null);
+  /** Publications currently downloading; progress for anything else is ignored. */
+  const activeRef = useRef(new Set<string>());
+  /** Publications the reader cancelled; their rejection is not a failure. */
+  const cancelledRef = useRef(new Set<string>());
+  const onSettledRef = useRef(onSettled);
+  onSettledRef.current = onSettled;
 
-  useEffect(() => {
-    const publicationId = activeDownloadIdRef.current;
-    if (!publicationId) return;
-
-    if (status === "idle") {
-      setDownloadStatuses((prev) => ({ ...prev, [publicationId]: "idle" }));
-      setDownloadProgressPercents((prev) => ({ ...prev, [publicationId]: null }));
-      setDownloadErrors((prev) => ({ ...prev, [publicationId]: null }));
-      activeDownloadIdRef.current = null;
-      pendingResultRef.current = null;
-      return;
-    }
-
-    setDownloadStatuses((prev) => ({ ...prev, [publicationId]: status }));
-    setDownloadErrors((prev) => ({ ...prev, [publicationId]: error }));
-    setDownloadLocalPaths((prev) => ({ ...prev, [publicationId]: localPath }));
-
-    if (status !== "completed" && status !== "failed") return;
-
-    void onSettled?.();
-
-    const pending = pendingResultRef.current;
-    if (pending && pending.publicationId === publicationId) {
-      pendingResultRef.current = null;
-      activeDownloadIdRef.current = null;
-      pending.resolve({
-        localPath: status === "completed" ? (localPath ?? "") : "",
-        mediaType: status === "completed" ? (mediaType ?? pending.format) : pending.format,
-      });
-    }
-  }, [status, error, localPath, mediaType, onSettled]);
-
-  useEffect(() => {
-    const publicationId = activeDownloadIdRef.current;
-    if (!publicationId || !progress) return;
-    if (progress.publicationId !== publicationId) return;
-
-    const { bytesReceived, totalBytes } = progress;
-    const percent =
-      totalBytes && totalBytes > 0
-        ? Math.min(100, Math.max(0, Math.round((bytesReceived / totalBytes) * 100)))
-        : null;
-
-    setDownloadProgressPercents((prev) => ({ ...prev, [publicationId]: percent }));
-  }, [progress]);
+  useEffect(
+    () =>
+      opdsClient.onAnyDownloadProgress((progress) => {
+        if (!activeRef.current.has(progress.publicationId)) return;
+        if (progress.status !== "starting" && progress.status !== "downloading") return;
+        setDownloadProgressPercents((prev) => ({
+          ...prev,
+          [progress.publicationId]: progressPercent(progress),
+        }));
+      }),
+    [],
+  );
 
   const handleDownload = useCallback(
-    (
+    async (
       config: DownloadConfig,
       publication: Publication,
       format: MediaType,
     ): Promise<DownloadResult> => {
-      activeDownloadIdRef.current = publication.id;
-      return new Promise<DownloadResult>((resolve) => {
-        pendingResultRef.current = { publicationId: publication.id, format, resolve };
-        void startDownload(config, publication, format);
-      });
+      const id = publication.id;
+      if (activeRef.current.has(id)) {
+        return { localPath: "", mediaType: format };
+      }
+      activeRef.current.add(id);
+      cancelledRef.current.delete(id);
+      setDownloadStatuses((prev) => ({ ...prev, [id]: "downloading" }));
+      setDownloadErrors((prev) => ({ ...prev, [id]: null }));
+      setDownloadLocalPaths((prev) => ({ ...prev, [id]: null }));
+      setDownloadProgressPercents((prev) => ({ ...prev, [id]: null }));
+
+      try {
+        const result = await opdsClient.downloadPublication(config, publication, format);
+        setDownloadStatuses((prev) => ({ ...prev, [id]: "completed" }));
+        setDownloadLocalPaths((prev) => ({ ...prev, [id]: result.localPath }));
+        setDownloadProgressPercents((prev) => ({ ...prev, [id]: 100 }));
+        void onSettledRef.current?.();
+        return result;
+      } catch (error) {
+        if (cancelledRef.current.delete(id)) {
+          return { localPath: "", mediaType: format };
+        }
+        setDownloadStatuses((prev) => ({ ...prev, [id]: "failed" }));
+        setDownloadErrors((prev) => ({
+          ...prev,
+          [id]: formatOpdsErrorMessage(error, "Download failed"),
+        }));
+        setDownloadProgressPercents((prev) => ({ ...prev, [id]: null }));
+        void onSettledRef.current?.();
+        return { localPath: "", mediaType: format };
+      } finally {
+        activeRef.current.delete(id);
+      }
     },
-    [startDownload],
+    [],
   );
+
+  const cancelDownload = useCallback((publicationId: string) => {
+    if (!activeRef.current.has(publicationId)) return;
+    cancelledRef.current.add(publicationId);
+    activeRef.current.delete(publicationId);
+    setDownloadStatuses((prev) => ({ ...prev, [publicationId]: "idle" }));
+    setDownloadProgressPercents((prev) => without(prev, publicationId));
+    setDownloadErrors((prev) => without(prev, publicationId));
+    void opdsClient.cancelDownload(publicationId).catch(() => {});
+  }, []);
 
   const clearDownloads = useCallback(() => {
     setDownloadStatuses({});
@@ -124,14 +123,11 @@ export function useDownloadRegistry({
 
   return {
     downloadStatuses,
-    setDownloadStatuses,
     downloadErrors,
-    setDownloadErrors,
     downloadLocalPaths,
-    setDownloadLocalPaths,
     downloadProgressPercents,
-    setDownloadProgressPercents,
     handleDownload,
+    cancelDownload,
     clearDownloads,
   };
 }
