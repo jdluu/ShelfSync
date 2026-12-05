@@ -5,9 +5,9 @@ use rusqlite::Connection;
 use super::error::PersistError;
 use super::grouping;
 use super::model::{
-    AcquisitionInput, AcquisitionUpsert, CatalogAccount, JobState, LibrarySection, LibrarySnapshot,
-    PublicationInput, PublicationUpsert, RevisionInput, StoredAcquisition, StoredDownloadJob,
-    StoredFileRevision, StoredPublication,
+    AcquisitionInput, AcquisitionUpsert, CatalogAccount, CatalogEntry, JobState, LibrarySection,
+    LibrarySnapshot, PriorPublication, PublicationInput, PublicationUpsert, ReconciledEntry,
+    RevisionInput, StoredAcquisition, StoredDownloadJob, StoredFileRevision, StoredPublication,
 };
 use super::queries;
 
@@ -167,6 +167,93 @@ pub fn upsert_publication(
         publication,
         created,
     })
+}
+
+/// Records one catalog page in a single transaction: every entry is
+/// upserted and marked available, its acquisitions upserted. Returns what
+/// was stored before so the caller can tell added from changed.
+pub fn reconcile_catalog_entries(
+    conn: &mut Connection,
+    account_id: i64,
+    provider: &str,
+    entries: &[CatalogEntry],
+) -> Result<Vec<ReconciledEntry>, PersistError> {
+    require_non_empty("provider", provider)?;
+    let provider = provider.trim();
+    let tx = conn.transaction()?;
+    let mut out = Vec::with_capacity(entries.len());
+    for entry in entries {
+        require_non_empty("canonical id", &entry.canonical_id)?;
+        let canonical_id = entry.canonical_id.trim();
+        let metadata_json = normalize_metadata_json(&entry.metadata_json)?;
+
+        let existing = queries::find_publication(&tx, account_id, provider, canonical_id)?;
+        let (publication_id, prior) = match existing {
+            Some(current) => {
+                let acquisitions = queries::list_acquisitions(&tx, current.id)?
+                    .into_iter()
+                    .map(|a| (a.media_type, a.canonical_url))
+                    .collect();
+                queries::update_publication_metadata(&tx, current.id, &metadata_json)?;
+                let prior = PriorPublication {
+                    metadata_json: current.metadata_json,
+                    acquisitions,
+                };
+                (current.id, Some(prior))
+            }
+            None => (
+                queries::insert_publication(
+                    &tx,
+                    account_id,
+                    provider,
+                    canonical_id,
+                    &metadata_json,
+                )?,
+                None,
+            ),
+        };
+
+        for (media_type, url) in &entry.acquisitions {
+            validate_media_type(media_type)?;
+            let canonical_url = normalize_canonical_url(url)?;
+            let media_type = media_type.trim();
+            match queries::find_acquisition_id(&tx, publication_id, media_type)? {
+                Some(id) => {
+                    queries::update_acquisition_url(&tx, id, &canonical_url)?;
+                }
+                None => {
+                    queries::insert_acquisition(&tx, publication_id, media_type, &canonical_url)?;
+                }
+            }
+        }
+
+        out.push(ReconciledEntry {
+            canonical_id: canonical_id.to_string(),
+            prior,
+        });
+    }
+    tx.commit()?;
+    Ok(out)
+}
+
+/// Marks every available publication of the account whose canonical id is
+/// not in `seen` as unavailable, in one transaction. Returns the ids marked.
+/// Local files are untouched.
+pub fn mark_unseen_unavailable(
+    conn: &mut Connection,
+    account_id: i64,
+    seen: &std::collections::HashSet<String>,
+) -> Result<Vec<String>, PersistError> {
+    let tx = conn.transaction()?;
+    let mut removed = Vec::new();
+    for publication in queries::list_publications_for_account(&tx, account_id)? {
+        if publication.available && !seen.contains(&publication.canonical_id) {
+            queries::set_publication_available(&tx, publication.id, false)?;
+            removed.push(publication.canonical_id);
+        }
+    }
+    tx.commit()?;
+    Ok(removed)
 }
 
 pub fn set_publication_available(
