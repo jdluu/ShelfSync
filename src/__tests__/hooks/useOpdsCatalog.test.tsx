@@ -1,7 +1,11 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { renderHook } from "@testing-library/react";
+import { renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { opdsQueries, useOpdsCatalog } from "@/hooks/useOpdsCatalog";
+import { opdsQueries, shouldRetryCatalogFetch, useOpdsCatalog } from "@/hooks/useOpdsCatalog";
+import { opdsClient } from "@/services/opdsClient";
+import type { Catalog } from "@/types/opds";
+
+const catalog: Catalog = { title: "Public Library", authors: [], links: [], publications: [] };
 
 const createTestQueryClient = () => {
   return new QueryClient();
@@ -75,25 +79,37 @@ describe("useOpdsCatalog", () => {
     expect(result.current.error).toBeNull();
   });
 
-  it("is disabled when username or password is undefined", () => {
+  it("fetches a public catalog with empty credentials", async () => {
+    vi.mocked(opdsClient.fetchCatalog).mockResolvedValue(catalog);
     const wrapper = createWrapper(queryClient);
 
     const { result } = renderHook(
-      () =>
-        useOpdsCatalog(
-          "https://example.com/opds",
-          undefined as unknown as string,
-          "testpass",
-          1,
-          true,
-        ),
+      () => useOpdsCatalog("https://example.com/opds", "", "", 1, true),
       { wrapper },
     );
 
-    expect(result.current.isLoading).toBe(false);
-    expect(result.current.isFetching).toBe(false);
-    expect(result.current.data).toBeUndefined();
-    expect(result.current.error).toBeNull();
+    await waitFor(() => expect(result.current.data).toEqual(catalog));
+    expect(opdsClient.fetchCatalog).toHaveBeenCalledWith({
+      url: "https://example.com/opds",
+      username: "",
+      password: "",
+      page: 1,
+    });
+  });
+
+  it("does not retry when the server rejects the credentials", async () => {
+    vi.mocked(opdsClient.fetchCatalog).mockRejectedValue(
+      new Error("OPDS transport error: HTTP 401 Unauthorized"),
+    );
+    const wrapper = createWrapper(queryClient);
+
+    const { result } = renderHook(
+      () => useOpdsCatalog("https://example.com/opds", "u", "wrong", 1, true),
+      { wrapper },
+    );
+
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(opdsClient.fetchCatalog).toHaveBeenCalledTimes(1);
   });
 
   it("is disabled when URL is empty", () => {
@@ -105,4 +121,19 @@ describe("useOpdsCatalog", () => {
 
     expect(result.current.isLoading).toBe(false);
   });
+});
+
+describe("shouldRetryCatalogFetch", () => {
+  it("retries a transient network failure once", () => {
+    const error = new Error("OPDS transport error: connection reset");
+    expect(shouldRetryCatalogFetch(0, error)).toBe(true);
+    expect(shouldRetryCatalogFetch(2, error)).toBe(false);
+  });
+
+  it.each(["HTTP 401", "403 Forbidden", "404 Not Found", "Invalid URL: unable to parse"])(
+    "never retries %s",
+    (message) => {
+      expect(shouldRetryCatalogFetch(0, new Error(message))).toBe(false);
+    },
+  );
 });
