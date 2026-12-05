@@ -249,10 +249,10 @@ export const OpdsPublicationCard: React.FC<OpdsPublicationCardProps> = ({
                 variant="primary"
                 size="sm"
                 onClick={handleDownload}
-                className="w-full whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                className="w-full whitespace-nowrap px-2 outline-none focus-visible:ring-2 focus-visible:ring-primary"
                 aria-label={`Download ${publication.title} as ${getMediaTypeDisplayLabel(selectedFormat)}`}
               >
-                <DownloadIcon className="w-4 h-4 mr-1" aria-hidden="true" />
+                <DownloadIcon className="w-4 h-4 shrink-0" aria-hidden="true" />
                 {acquisitionFormats.length > 1
                   ? "Download"
                   : `Download ${getMediaTypeDisplayLabel(selectedFormat)}`}
