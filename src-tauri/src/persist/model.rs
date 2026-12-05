@@ -213,3 +213,75 @@ pub struct LibrarySnapshot {
     pub unavailable: Vec<LibraryRecord>,
     pub superseded: Vec<LibraryRecord>,
 }
+
+#[cfg(test)]
+mod ipc_contract_tests {
+    use super::*;
+
+    /// The JSON `list_offline_library` sends to the frontend. The frontend's
+    /// zod schema parses this same file, so a field renamed on either side
+    /// fails a test instead of silently emptying the library view.
+    const FIXTURE: &str = include_str!("../../test/fixtures/ipc/library_snapshot.json");
+
+    fn record(
+        publication_id: i64,
+        canonical_id: &str,
+        metadata_json: &str,
+        media_type: &str,
+    ) -> LibraryRecord {
+        LibraryRecord {
+            publication_id,
+            account_id: 1,
+            provider: "opds".to_string(),
+            canonical_id: canonical_id.to_string(),
+            metadata_json: metadata_json.to_string(),
+            publication_available: true,
+            acquisition_id: publication_id * 10,
+            media_type: media_type.to_string(),
+            canonical_url: String::new(),
+            revision_id: publication_id * 100,
+            is_current_revision: true,
+            local_relative_path: None,
+            expected_length: None,
+            job_state: None,
+            job_error: None,
+            updated_at: 0,
+        }
+    }
+
+    #[test]
+    fn library_snapshot_serializes_to_the_shared_fixture() {
+        let snapshot = LibrarySnapshot {
+            complete: vec![LibraryRecord {
+                canonical_url: "https://example.com/dune.epub".to_string(),
+                local_relative_path: Some("1/dune.epub".to_string()),
+                expected_length: Some(1_048_576),
+                job_state: Some(JobState::Completed),
+                updated_at: 1_764_806_400,
+                ..record(
+                    1,
+                    "urn:uuid:dune",
+                    r#"{"id":"urn:uuid:dune","title":"Dune","authors":["Frank Herbert"]}"#,
+                    "application/epub+zip",
+                )
+            }],
+            failed: vec![LibraryRecord {
+                canonical_url: "https://example.com/emma.pdf".to_string(),
+                job_state: Some(JobState::Failed),
+                job_error: Some("The server sent nothing for a minute.".to_string()),
+                updated_at: 1_764_806_500,
+                ..record(
+                    2,
+                    "urn:uuid:emma",
+                    r#"{"id":"urn:uuid:emma","title":"Emma"}"#,
+                    "application/pdf",
+                )
+            }],
+            ..LibrarySnapshot::default()
+        };
+
+        let actual = serde_json::to_value(&snapshot).unwrap();
+        let expected: serde_json::Value = serde_json::from_str(FIXTURE).unwrap();
+        assert_eq!(actual, expected);
+    }
+}
