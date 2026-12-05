@@ -9,6 +9,7 @@ import type {
   FetchOpdsCatalogParams,
   MediaType,
   Publication,
+  ResolveOpdsSearchParams,
 } from "@/types/opds";
 import { findAcquisitionLinkForFormat, getDownloadableFormats } from "@/types/opds";
 import { isTauri, safeInvoke } from "@/utils/tauri";
@@ -37,6 +38,18 @@ export const opdsClient = {
       page: params.page ?? undefined,
       page_size: params.page_size ?? undefined,
       feed_url: params.feed_url ?? undefined,
+    });
+  },
+
+  /** Resolves a search link and query to the URL of the results feed. */
+  resolveSearch: (params: ResolveOpdsSearchParams) => {
+    return safeInvoke<string>("resolve_opds_search", {
+      url: params.url,
+      username: params.username,
+      password: params.password,
+      search_href: params.search_href,
+      search_type: params.search_type ?? undefined,
+      query: params.query,
     });
   },
 

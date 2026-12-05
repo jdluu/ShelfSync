@@ -23,6 +23,7 @@ vi.mock("@/services/opdsClient", () => ({
     downloadPublication: vi.fn(),
     onAnyDownloadProgress: vi.fn(() => () => {}),
     cancelDownload: vi.fn().mockResolvedValue(true),
+    resolveSearch: vi.fn(),
   },
 }));
 
@@ -242,6 +243,72 @@ describe("OpdsCatalogScreenContainer", () => {
 
       expect(await screen.findByRole("heading", { name: "Library Root" })).not.toBeNull();
       expect(screen.queryByRole("navigation", { name: "Breadcrumb" })).toBeNull();
+    });
+  });
+
+  describe("search", () => {
+    it("opens the results feed for a query and shows it in the breadcrumb", async () => {
+      renderContainer();
+      await connectThroughForm(
+        createCatalog({
+          title: "Library Root",
+          links: [
+            {
+              href: `${CATALOG_URL}/search.xml`,
+              rel: "search",
+              type: "application/opensearchdescription+xml",
+            },
+          ],
+        }),
+      );
+      vi.mocked(opdsClient.resolveSearch).mockResolvedValueOnce(`${CATALOG_URL}/search?q=emma`);
+      vi.mocked(opdsClient.fetchCatalog).mockResolvedValueOnce(
+        createCatalog({
+          title: "Results",
+          publications: [createPublication({ id: "pub-2", title: "Emma" })],
+          pagination: null,
+        }),
+      );
+
+      fireEvent.change(await screen.findByRole("searchbox", { name: "Search this catalog" }), {
+        target: { value: "emma" },
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Search" }));
+
+      expect(await screen.findByText("Emma")).not.toBeNull();
+      expect(opdsClient.resolveSearch).toHaveBeenCalledWith(
+        expect.objectContaining({
+          search_href: `${CATALOG_URL}/search.xml`,
+          search_type: "application/opensearchdescription+xml",
+          query: "emma",
+        }),
+      );
+      expect(vi.mocked(opdsClient.fetchCatalog).mock.calls[1]?.[0]).toMatchObject({
+        feed_url: `${CATALOG_URL}/search?q=emma`,
+      });
+      const breadcrumb = screen.getByRole("navigation", { name: "Breadcrumb" });
+      expect(within(breadcrumb).getByRole("button", { name: "Catalog" })).not.toBeNull();
+    });
+
+    it("explains why a search could not run and stays on the current feed", async () => {
+      renderContainer();
+      await connectThroughForm(
+        createCatalog({
+          links: [{ href: `${CATALOG_URL}/search.xml`, rel: "search", type: null }],
+        }),
+      );
+      vi.mocked(opdsClient.resolveSearch).mockRejectedValueOnce(
+        new Error("This catalog does not offer an OPDS search"),
+      );
+
+      fireEvent.change(await screen.findByRole("searchbox", { name: "Search this catalog" }), {
+        target: { value: "emma" },
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Search" }));
+
+      expect((await screen.findByRole("alert")).textContent).toContain("does not offer");
+      expect(screen.getByText("Dune")).not.toBeNull();
+      expect(opdsClient.fetchCatalog).toHaveBeenCalledTimes(1);
     });
   });
 

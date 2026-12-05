@@ -90,6 +90,16 @@ export interface FetchOpdsCatalogParams {
   feed_url?: string | null;
 }
 
+export interface ResolveOpdsSearchParams {
+  url: string;
+  username: string;
+  password: string;
+  /** The feed's `rel="search"` link: a URL template or an OpenSearch description. */
+  search_href: string;
+  search_type?: string | null;
+  query: string;
+}
+
 export type MediaType = "application/epub+zip" | "application/pdf" | string;
 
 export interface DownloadConfig {

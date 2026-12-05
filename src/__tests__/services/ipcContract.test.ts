@@ -70,6 +70,18 @@ describe("IPC argument contract", () => {
     expect(sentKeys("fetch_opds_catalog")).toEqual(expectedKeys("fetch_opds_catalog"));
   });
 
+  it("resolve_opds_search", async () => {
+    await opdsClient.resolveSearch({
+      url: "https://example.com/opds",
+      username: "",
+      password: "",
+      search_href: "https://example.com/opds/search.xml",
+      search_type: "application/opensearchdescription+xml",
+      query: "dune",
+    });
+    expect(sentKeys("resolve_opds_search")).toEqual(expectedKeys("resolve_opds_search"));
+  });
+
   it("download_opds_publication", async () => {
     await opdsClient.downloadPublication(
       { catalogUrl: "https://example.com/opds" },
@@ -119,6 +131,7 @@ describe("IPC argument contract", () => {
       "opds_cancel_download",
       "open_offline_content",
       "refresh_offline_library",
+      "resolve_opds_search",
     ]);
   });
 });
