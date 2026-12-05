@@ -6,17 +6,10 @@
   "permissions": [
     "core:default",
     "opener:default",
-    "fs:default",
-    "fs:read-all",
-    "fs:write-all",
     "store:default",
     "dialog:default",
     "notification:default",
     "updater:default",
-    "process:default",
-    {
-      "identifier": "fs:scope",
-      "allow": ["$DOCUMENT/**/*", "$APPDATA/**/*"]
-    }
+    "process:default"
   ]
 }
