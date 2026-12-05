@@ -15,7 +15,11 @@ export const PASSWORD = "open-sesame";
 
 type Args = Record<string, unknown>;
 
-const publication = (id: string, title: string, author: string) => ({
+/**
+ * Covers point at the fake origin, so in tests they fail to load and cards
+ * show the placeholder; the README screenshot script serves real images.
+ */
+const publication = (id: string, title: string, author: string, cover = false) => ({
   id,
   title,
   authors: [author],
@@ -25,13 +29,17 @@ const publication = (id: string, title: string, author: string) => ({
   descriptions: [`${title} by ${author}.`],
   identifiers: {},
   links: [{ href: `${ORIGIN}/books/${id}.epub`, media_type: "application/epub+zip" }],
-  representative: null,
+  representative: cover ? { href: `${ORIGIN}/covers/${id.replace("urn:", "")}.jpg` } : null,
 });
 
 const BOOKS = [
+  publication("urn:pride", "Pride and Prejudice", "Jane Austen", true),
   publication("urn:dune", "Dune", "Frank Herbert"),
-  publication("urn:emma", "Emma", "Jane Austen"),
-  publication("urn:middlemarch", "Middlemarch", "George Eliot"),
+  publication("urn:emma", "Emma", "Jane Austen", true),
+  publication("urn:middlemarch", "Middlemarch", "George Eliot", true),
+  publication("urn:moby", "Moby Dick", "Herman Melville", true),
+  publication("urn:dracula", "Dracula", "Bram Stoker", true),
+  publication("urn:frankenstein", "Frankenstein", "Mary Shelley", true),
 ];
 
 const feed = (title: string, extra: Record<string, unknown>) => ({
@@ -135,7 +143,8 @@ async function download(args: Args) {
   library.push({
     revision_id: revision,
     canonical_id: book.id,
-    metadata_json: JSON.stringify({ title: book.title, authors: book.authors }),
+    // The real install step stores the whole publication as sent.
+    metadata_json: JSON.stringify(book),
   });
   await progress("Completed", 524_288);
   return {
