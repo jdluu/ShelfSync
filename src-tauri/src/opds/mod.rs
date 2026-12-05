@@ -16,8 +16,8 @@ mod transport;
 mod verify;
 
 pub use acquisition::{
-    derive_filename, is_valid_media_type, plan_download_destination, select_acquisition,
-    validate_download_url, DownloadPlan, MEDIA_TYPE_EPUB, MEDIA_TYPE_PDF,
+    derive_filename, is_valid_media_type, plan_download_destination, publication_filename,
+    select_acquisition, validate_download_url, DownloadPlan, MEDIA_TYPE_EPUB, MEDIA_TYPE_PDF,
 };
 pub use downloader::{
     download_file, DownloadContext, ProgressCallback, DEFAULT_DOWNLOAD_TIMEOUT_SECS,

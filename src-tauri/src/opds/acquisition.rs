@@ -60,6 +60,38 @@ pub fn derive_filename(title: &str, media_type: &str) -> String {
     format!("{}.{}", sanitized_title, extension)
 }
 
+/// Builds the on-disk filename for a publication.
+///
+/// The readable title stem is followed by a short, stable fingerprint of the
+/// catalog origin and the publication's OPDS id, so two different books with
+/// the same title (or the same id on two catalogs) never share a file, while
+/// re-downloading the same book reuses its name.
+pub fn publication_filename(
+    title: &str,
+    catalog_origin: &str,
+    publication_id: &str,
+    media_type: &str,
+) -> String {
+    let extension = media_type_to_extension(media_type);
+    let stem = sanitize_title(title);
+    format!(
+        "{stem}-{}.{extension}",
+        publication_fingerprint(catalog_origin, publication_id)
+    )
+}
+
+fn publication_fingerprint(catalog_origin: &str, publication_id: &str) -> String {
+    use sha2::{Digest, Sha256};
+    let mut hasher = Sha256::new();
+    hasher.update(catalog_origin.as_bytes());
+    hasher.update([0u8]);
+    hasher.update(publication_id.as_bytes());
+    hasher.finalize()[..4]
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
+}
+
 fn media_type_to_extension(media_type: &str) -> String {
     if media_type == MEDIA_TYPE_EPUB {
         "epub".to_string()
@@ -119,7 +151,12 @@ pub fn plan_download_destination(
     )?;
 
     let media_type = acquisition.media_type.as_deref().unwrap_or(MEDIA_TYPE_EPUB);
-    let filename = derive_filename(&publication.title, media_type);
+    let filename = publication_filename(
+        &publication.title,
+        catalog_origin,
+        &publication.id,
+        media_type,
+    );
 
     let dest_path = content_root.join(&filename);
     if !is_path_contained(content_root, &dest_path)? {
@@ -313,6 +350,29 @@ mod tests {
     }
 
     #[test]
+    fn same_title_on_different_publications_gets_different_files() {
+        let first = publication_filename("Dune", "https://books.example", "urn:a", MEDIA_TYPE_EPUB);
+        let second =
+            publication_filename("Dune", "https://books.example", "urn:b", MEDIA_TYPE_EPUB);
+        assert_ne!(first, second);
+        assert!(first.starts_with("Dune-") && first.ends_with(".epub"));
+    }
+
+    #[test]
+    fn same_publication_id_on_different_catalogs_gets_different_files() {
+        let a = publication_filename("Dune", "https://a.example", "urn:1", MEDIA_TYPE_EPUB);
+        let b = publication_filename("Dune", "https://b.example", "urn:1", MEDIA_TYPE_EPUB);
+        assert_ne!(a, b);
+    }
+
+    #[test]
+    fn redownloading_the_same_publication_reuses_its_filename() {
+        let once = publication_filename("Dune", "https://a.example", "urn:1", MEDIA_TYPE_PDF);
+        let again = publication_filename("Dune", "https://a.example", "urn:1", MEDIA_TYPE_PDF);
+        assert_eq!(once, again);
+    }
+
+    #[test]
     fn test_derive_filename_only_special_chars() {
         let name = derive_filename("<>:\"/\\|?*", MEDIA_TYPE_EPUB);
         assert_eq!(name, "publication.epub");
@@ -409,7 +469,13 @@ mod tests {
 
         assert!(result.is_ok());
         let plan = result.unwrap();
-        assert!(plan.destination.ends_with("Test_Book.epub"));
+        let name = plan.destination.to_string_lossy().to_string();
+        assert!(name.starts_with("Test_Book-") && name.ends_with(".epub"));
+        assert_eq!(
+            plan.destination.components().count(),
+            1,
+            "stays directly under the root"
+        );
         assert_eq!(plan.media_type, MEDIA_TYPE_EPUB);
 
         let _ = std::fs::remove_dir_all(&content_root);

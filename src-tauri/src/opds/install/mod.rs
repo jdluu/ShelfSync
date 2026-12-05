@@ -503,6 +503,16 @@ mod tests {
         }
     }
 
+    /// Where `make_publication()` is installed for this context's catalog.
+    fn expected_book_path(content_root: &Path, context: &DownloadContext) -> PathBuf {
+        content_root.join(crate::opds::publication_filename(
+            "Test Book",
+            &context.config.origin(),
+            "book-42",
+            MEDIA_TYPE_EPUB,
+        ))
+    }
+
     fn no_part_files_left(root: &Path) -> bool {
         root.read_dir()
             .unwrap()
@@ -565,8 +575,9 @@ mod tests {
         );
         assert_eq!(result.account.username, "testuser");
 
-        let final_path = env.content_root.join("Test_Book.epub");
-        assert_eq!(result.final_path.file_name().unwrap(), "Test_Book.epub");
+        let final_path = env.content_root.join(&result.relative_path);
+        let file_name = result.final_path.file_name().unwrap().to_string_lossy();
+        assert!(file_name.starts_with("Test_Book-") && file_name.ends_with(".epub"));
         assert_eq!(
             std::fs::read(&result.final_path).unwrap(),
             epub,
@@ -651,7 +662,7 @@ mod tests {
             "unexpected error: {err:?}"
         );
 
-        assert!(!env.content_root.join("Test_Book.epub").exists());
+        assert!(!expected_book_path(&env.content_root, &context).exists());
         assert!(no_part_files_left(&env.content_root));
 
         let pub_row = env
@@ -718,7 +729,7 @@ mod tests {
             InstallError::Download(DownloadError::InvalidZip(_))
         ));
 
-        assert!(!env.content_root.join("Test_Book.epub").exists());
+        assert!(!expected_book_path(&env.content_root, &context).exists());
         assert!(no_part_files_left(&env.content_root));
 
         let pub_row = env
@@ -769,7 +780,7 @@ mod tests {
             err,
             InstallError::Download(DownloadError::AuthFailed)
         ));
-        assert!(!env.content_root.join("Test_Book.epub").exists());
+        assert!(!expected_book_path(&env.content_root, &context).exists());
         assert!(no_part_files_left(&env.content_root));
 
         let pub_row = env
@@ -827,7 +838,7 @@ mod tests {
             err,
             InstallError::Download(DownloadError::LengthMismatch(_, _))
         ));
-        assert!(!env.content_root.join("Test_Book.epub").exists());
+        assert!(!expected_book_path(&env.content_root, &context).exists());
         assert!(no_part_files_left(&env.content_root));
     }
 
@@ -852,10 +863,10 @@ mod tests {
         let origin = base_origin(&server.server_url(DOWNLOAD_PATH).unwrap());
 
         let env = setup_env().await;
-        let old_path = env.content_root.join("Test_Book.epub");
+        let context = make_context(&origin);
+        let old_path = expected_book_path(&env.content_root, &context);
         std::fs::write(&old_path, b"old verified content").unwrap();
 
-        let context = make_context(&origin);
         let err = download_verified_epub(
             &context,
             &env.store,
@@ -931,7 +942,7 @@ mod tests {
         assert_eq!(hits.load(Ordering::SeqCst), 3);
         assert_eq!(result.job.state, JobState::Completed);
         assert_eq!(
-            std::fs::read(env.content_root.join("Test_Book.epub")).unwrap(),
+            std::fs::read(env.content_root.join(&result.relative_path)).unwrap(),
             epub
         );
         assert!(no_part_files_left(&env.content_root));
@@ -980,7 +991,7 @@ mod tests {
             err,
             InstallError::Download(DownloadError::Cancelled)
         ));
-        assert!(!env.content_root.join("Test_Book.epub").exists());
+        assert!(!expected_book_path(&env.content_root, &context).exists());
         assert!(no_part_files_left(&env.content_root));
 
         let pub_row = env
