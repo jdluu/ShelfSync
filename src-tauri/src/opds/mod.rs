@@ -10,6 +10,7 @@ mod install;
 #[cfg(test)]
 mod live_grimmory_tests;
 mod parser;
+mod search;
 mod transport;
 mod verify;
 
@@ -34,6 +35,7 @@ pub use install::{
 };
 pub use parser::parse_catalog;
 pub use parser::parse_catalog_from_str;
+pub use search::resolve_search_url;
 pub use transport::{
     is_local_address, is_safe_origin, origin_matches, parse_origin, resolve_link,
     validate_same_origin, validate_url_scheme, CatalogConfig, ParsedOrigin, ResolvedUrl,

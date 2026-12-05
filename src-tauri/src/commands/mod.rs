@@ -45,6 +45,7 @@ mod ipc_argument_tests {
             ))
             .invoke_handler(tauri::generate_handler![
                 super::opds::catalog::fetch_opds_catalog,
+                super::opds::catalog::resolve_opds_search,
                 super::opds::download::download_opds_publication,
                 super::opds::download::opds_cancel_download,
                 super::offline::refresh_offline_library,

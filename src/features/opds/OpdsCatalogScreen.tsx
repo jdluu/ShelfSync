@@ -8,7 +8,7 @@ import type {
   OfflineRefreshReport,
   PublicationLibraryInfo,
 } from "@/types/offline";
-import type { Catalog, DownloadStatus, MediaType, Publication } from "@/types/opds";
+import type { Catalog, DownloadStatus, MediaType, NavigationLink, Publication } from "@/types/opds";
 import { isMobile } from "@/utils/tauri";
 import { isValidOpdsCatalogUrl } from "@/utils/url";
 import { OpdsCatalogView } from "./OpdsCatalogView";
@@ -40,6 +40,7 @@ interface OpdsCatalogScreenProps {
   trail?: string[];
   onNavigateTo?: (index: number) => void;
   onOpenFeed?: (href: string, title: string) => void;
+  onSearch?: (link: NavigationLink, query: string) => Promise<void>;
   /** Re-requests the current catalog page after a load error. */
   onRetry?: () => void;
   downloadStatuses?: Record<string, DownloadStatus>;
@@ -86,6 +87,7 @@ export const OpdsCatalogScreen: React.FC<OpdsCatalogScreenProps> = ({
   trail,
   onNavigateTo,
   onOpenFeed,
+  onSearch,
   downloadStatuses = {},
   downloadErrors = {},
   downloadLocalPaths = {},
@@ -332,6 +334,7 @@ export const OpdsCatalogScreen: React.FC<OpdsCatalogScreenProps> = ({
               trail={trail}
               onNavigateTo={onNavigateTo}
               onOpenFeed={onOpenFeed}
+              onSearch={onSearch}
               downloadConfig={{
                 catalogUrl: url.trim(),
                 transientUsername: username,

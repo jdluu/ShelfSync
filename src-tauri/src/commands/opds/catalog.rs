@@ -1,18 +1,11 @@
 use crate::error::AppError;
-use crate::opds::{Catalog, CatalogConfig, ClientPagination, OpdsClient};
+use crate::opds::{resolve_search_url, Catalog, CatalogConfig, ClientPagination, OpdsClient};
 use tauri::command;
 use url::Url;
 
-#[command(rename_all = "snake_case")]
-pub async fn fetch_opds_catalog(
-    url: String,
-    username: String,
-    password: String,
-    page: Option<u32>,
-    page_size: Option<u32>,
-    feed_url: Option<String>,
-) -> Result<Catalog, AppError> {
-    let parsed_url = Url::parse(&url)
+/// Validates the catalog URL the user entered and builds a client for it.
+fn catalog_client(url: &str, username: String, password: String) -> Result<OpdsClient, AppError> {
+    let parsed_url = Url::parse(url)
         .map_err(|_| AppError::OpdsTransport("Invalid URL: unable to parse".to_string()))?;
 
     if parsed_url.scheme() != "http" && parsed_url.scheme() != "https" {
@@ -28,8 +21,19 @@ pub async fn fetch_opds_catalog(
     }
 
     let config = CatalogConfig::new("opds", parsed_url, username, password)?;
+    Ok(OpdsClient::new(config)?)
+}
 
-    let client = OpdsClient::new(config)?;
+#[command(rename_all = "snake_case")]
+pub async fn fetch_opds_catalog(
+    url: String,
+    username: String,
+    password: String,
+    page: Option<u32>,
+    page_size: Option<u32>,
+    feed_url: Option<String>,
+) -> Result<Catalog, AppError> {
+    let client = catalog_client(&url, username, password)?;
 
     // A feed reached by following a link (navigation, next/previous, search).
     // `fetch_feed` refuses other origins, so the catalog's credentials are
@@ -51,6 +55,21 @@ pub async fn fetch_opds_catalog(
 
         Ok(catalog)
     }
+}
+
+/// Resolves the catalog's search link and a query to the URL of the results
+/// feed, which the frontend then opens like any other feed.
+#[command(rename_all = "snake_case")]
+pub async fn resolve_opds_search(
+    url: String,
+    username: String,
+    password: String,
+    search_href: String,
+    search_type: Option<String>,
+    query: String,
+) -> Result<String, AppError> {
+    let client = catalog_client(&url, username, password)?;
+    Ok(resolve_search_url(&client, &search_href, search_type.as_deref(), &query).await?)
 }
 
 #[cfg(test)]

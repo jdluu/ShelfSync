@@ -1,5 +1,7 @@
 import type React from "react";
 import { useOpdsCatalog } from "@/hooks/useOpdsCatalog";
+import { opdsClient } from "@/services/opdsClient";
+import type { NavigationLink } from "@/types/opds";
 import { OpdsCatalogScreen } from "./OpdsCatalogScreen";
 import { PublicationDetailModal } from "./PublicationDetailModal";
 import { SavedCatalogsManager } from "./SavedCatalogsManager";
@@ -34,6 +36,17 @@ const OpdsCatalogScreenContainer: React.FC = () => {
     const next = catalogQuery.data?.pagination?.next;
     if (next) connection.nextPage(next);
   };
+  const search = async (link: NavigationLink, query: string) => {
+    const feedUrl = await opdsClient.resolveSearch({
+      url: connection.url.trim(),
+      username: connection.username,
+      password: connection.password,
+      search_href: link.href,
+      search_type: link.type,
+      query,
+    });
+    connection.openFeed(feedUrl, `Search: ${query}`);
+  };
   const orchestration = useOpdsScreenOrchestration({ connection, downloads });
 
   return (
@@ -57,6 +70,7 @@ const OpdsCatalogScreenContainer: React.FC = () => {
         trail={connection.trail.map((frame, index) => (index === 0 ? "Catalog" : frame.title))}
         onNavigateTo={connection.goToFeed}
         onOpenFeed={connection.openFeed}
+        onSearch={search}
         downloadStatuses={downloads.downloadStatuses}
         downloadErrors={downloads.downloadErrors}
         downloadLocalPaths={downloads.downloadLocalPaths}

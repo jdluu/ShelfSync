@@ -15,6 +15,7 @@ import type {
   Publication,
 } from "@/types/opds";
 import { diagnoseOpdsError } from "@/utils/notifyOpdsError";
+import { CatalogSearchForm } from "./CatalogSearchForm";
 import { OpdsPublicationCard } from "./OpdsPublicationCard";
 
 interface OpdsCatalogViewProps {
@@ -29,6 +30,8 @@ interface OpdsCatalogViewProps {
   onNavigateTo?: (index: number) => void;
   /** Opens a linked feed inside the app; without it feed links are not shown. */
   onOpenFeed?: (href: string, title: string) => void;
+  /** Searches through the feed's search link; without it no search box is shown. */
+  onSearch?: (link: NavigationLink, query: string) => Promise<void>;
   downloadConfig?: {
     catalogUrl: string;
     transientUsername?: string;
@@ -82,6 +85,11 @@ export function feedDestinations(links: NavigationLink[]): NavigationLink[] {
   });
 }
 
+/** The feed's OPDS search link, if it advertises one. */
+export function searchLink(links: NavigationLink[]): NavigationLink | undefined {
+  return links.find((link) => link.rel === "search");
+}
+
 export function catalogPageCount(
   pagination: Pagination | null | undefined,
   page: number,
@@ -103,6 +111,7 @@ export const OpdsCatalogView: React.FC<OpdsCatalogViewProps> = ({
   trail = [],
   onNavigateTo,
   onOpenFeed,
+  onSearch,
   downloadConfig,
   onDownload,
   onCancelDownload,
@@ -119,6 +128,7 @@ export const OpdsCatalogView: React.FC<OpdsCatalogViewProps> = ({
 
   const destinations = useMemo(() => feedDestinations(catalog?.links ?? []), [catalog]);
   const navigation = catalog?.navigation ?? [];
+  const search = useMemo(() => searchLink(catalog?.links ?? []), [catalog]);
 
   const loadingKeys = useMemo(() => {
     return Array.from({ length: 6 }, (_, i) => `load-${i}`);
@@ -204,6 +214,7 @@ export const OpdsCatalogView: React.FC<OpdsCatalogViewProps> = ({
         {catalog.authors && catalog.authors.length > 0 && (
           <p className="text-sm text-base-content/70">By: {catalog.authors.join(", ")}</p>
         )}
+        {onSearch && search && <CatalogSearchForm onSearch={(query) => onSearch(search, query)} />}
         {onOpenFeed && destinations.length > 0 && (
           <nav className="flex flex-wrap gap-2 mt-2" aria-label="Catalog sections">
             {destinations.map((link) => (

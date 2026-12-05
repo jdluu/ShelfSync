@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { catalogPageCount, OpdsCatalogView } from "@/features/opds/OpdsCatalogView";
+import { catalogPageCount, OpdsCatalogView, searchLink } from "@/features/opds/OpdsCatalogView";
 import type { Catalog, Pagination, Publication } from "@/types/opds";
 
 const createMockCatalog = (overrides?: Partial<Catalog>): Catalog => {
@@ -982,5 +982,61 @@ describe("OpdsCatalogView pagination label", () => {
     );
     expect(screen.getByText("Page 1 of 5")).not.toBeNull();
     cleanup();
+  });
+});
+
+describe("catalog search", () => {
+  afterEach(cleanup);
+
+  const searchable = createMockCatalog({
+    links: [
+      { href: "https://example.com/opds", rel: "self", type: "application/atom+xml" },
+      { href: "https://example.com/search.xml", rel: "search", type: null },
+    ],
+  });
+
+  it("finds the feed's search link", () => {
+    expect(searchLink(searchable.links)?.href).toBe("https://example.com/search.xml");
+    expect(searchLink([])).toBeUndefined();
+  });
+
+  it("offers no search box when the feed has no search link", () => {
+    render(
+      <OpdsCatalogView
+        catalog={createMockCatalog()}
+        loading={false}
+        error={null}
+        page={1}
+        onPageChange={() => {}}
+        onSearch={vi.fn()}
+      />,
+    );
+    expect(screen.queryByRole("searchbox")).toBeNull();
+  });
+
+  it("submits the trimmed query with the search link", async () => {
+    const onSearch = vi.fn().mockResolvedValue(undefined);
+    render(
+      <OpdsCatalogView
+        catalog={searchable}
+        loading={false}
+        error={null}
+        page={1}
+        onPageChange={() => {}}
+        onSearch={onSearch}
+      />,
+    );
+    const button = screen.getByRole("button", { name: "Search" }) as HTMLButtonElement;
+    expect(button.disabled).toBe(true);
+
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search this catalog" }), {
+      target: { value: "  dune " },
+    });
+    fireEvent.click(button);
+
+    expect(onSearch).toHaveBeenCalledWith(
+      expect.objectContaining({ href: "https://example.com/search.xml" }),
+      "dune",
+    );
   });
 });

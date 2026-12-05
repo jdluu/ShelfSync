@@ -7,6 +7,14 @@
     "page_size": 20,
     "feed_url": "https://example.com/opds/new"
   },
+  "resolve_opds_search": {
+    "url": "not a url",
+    "username": "",
+    "password": "",
+    "search_href": "https://example.com/opds/search.xml",
+    "search_type": "application/opensearchdescription+xml",
+    "query": "dune"
+  },
   "download_opds_publication": {
     "catalog_url": "not a url",
     "username": "",

@@ -63,6 +63,18 @@ impl OpdsClient {
     }
 
     pub async fn fetch_feed(&self, url_str: &str) -> Result<Catalog, OpdsTransportError> {
+        let (base, body) = self.fetch_document(url_str).await?;
+        let mut catalog = parse_catalog_from_str(&body)
+            .map_err(|e| OpdsTransportError::InvalidXml(e.to_string()))?;
+        // Relative hrefs resolve against the final URL, after any redirect.
+        catalog.resolve_hrefs(&base);
+        Ok(catalog)
+    }
+
+    /// Fetches any document on the catalog's origin (a feed, an OpenSearch
+    /// description) with the catalog's credentials. Returns the final URL,
+    /// which relative references in the body resolve against, and the body.
+    pub async fn fetch_document(&self, url_str: &str) -> Result<(Url, String), OpdsTransportError> {
         let url = Url::parse(url_str)
             .map_err(|_| OpdsTransportError::InvalidUrl("Invalid URL".to_string()))?;
 
@@ -91,11 +103,9 @@ impl OpdsClient {
                 }
             })?;
 
-        // Relative hrefs resolve against the final URL, after any redirect.
         let base = response.url().clone();
-        let mut catalog = self.handle_response(response).await?;
-        catalog.resolve_hrefs(&base);
-        Ok(catalog)
+        let body = self.read_body(response).await?;
+        Ok((base, body))
     }
 
     fn build_headers(&self, url: &Url) -> HeaderMap {
@@ -110,7 +120,7 @@ impl OpdsClient {
         headers
     }
 
-    async fn handle_response(&self, response: Response) -> Result<Catalog, OpdsTransportError> {
+    async fn read_body(&self, response: Response) -> Result<String, OpdsTransportError> {
         use futures_util::StreamExt;
 
         let status = response.status();
@@ -140,8 +150,7 @@ impl OpdsClient {
                     })?);
                 }
 
-                parse_catalog_from_str(&body)
-                    .map_err(|e| OpdsTransportError::InvalidXml(e.to_string()))
+                Ok(body)
             }
             StatusCode::UNAUTHORIZED => Err(OpdsTransportError::Unauthorized),
             StatusCode::FORBIDDEN => Err(OpdsTransportError::Forbidden),
