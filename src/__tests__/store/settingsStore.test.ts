@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { useLibraryStore } from "@/store/libraryStore";
-import { useStorageStore } from "@/store/storageStore";
+import { useSettingsStore } from "@/store/settingsStore";
 import { notifyError } from "@/utils/notifications";
 import { safeStoreLoad } from "@/utils/tauri";
 
@@ -46,7 +45,7 @@ vi.mock("@/utils/notifications", () => ({
 
 const eInkClasses = () => document.documentElement.classList.contains("e-ink");
 
-describe("e-ink display setting load (#115)", () => {
+describe("e-ink display setting load", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.isTauri = true;
@@ -55,17 +54,16 @@ describe("e-ink display setting load (#115)", () => {
     mocks.storeSets.length = 0;
     mocks.storeSaves = 0;
     mocks.failStoreLoad = false;
-    useLibraryStore.setState({ eInkMode: false });
-    useStorageStore.setState({ offlineStoragePath: "" });
+    useSettingsStore.setState({ eInkMode: false });
     document.documentElement.classList.remove("e-ink");
   });
 
   it("applies the persisted e-ink preference and the DOM class", async () => {
     mocks.storeData.set("e_ink_mode", true);
 
-    await useLibraryStore.getState().loadSettings();
+    await useSettingsStore.getState().loadSettings();
 
-    expect(useLibraryStore.getState().eInkMode).toBe(true);
+    expect(useSettingsStore.getState().eInkMode).toBe(true);
     expect(eInkClasses()).toBe(true);
     expect(notifyError).not.toHaveBeenCalled();
   });
@@ -73,30 +71,30 @@ describe("e-ink display setting load (#115)", () => {
   it("leaves e-ink off when the preference is not persisted", async () => {
     mocks.storeData.set("e_ink_mode", false);
 
-    await useLibraryStore.getState().loadSettings();
+    await useSettingsStore.getState().loadSettings();
 
-    expect(useLibraryStore.getState().eInkMode).toBe(false);
+    expect(useSettingsStore.getState().eInkMode).toBe(false);
     expect(eInkClasses()).toBe(false);
   });
 
   it("routes a load failure through notifyError and keeps defaults", async () => {
     mocks.failStoreLoad = true;
-    useLibraryStore.setState({ eInkMode: true });
+    useSettingsStore.setState({ eInkMode: true });
     document.documentElement.classList.add("e-ink");
 
-    await expect(useLibraryStore.getState().loadSettings()).resolves.toBeUndefined();
+    await expect(useSettingsStore.getState().loadSettings()).resolves.toBeUndefined();
 
     expect(notifyError).toHaveBeenCalledWith(
       "Settings Error",
       "Failed to load e-ink display settings.",
     );
     // Defaults still apply: the optimistic e-ink value is not introduced.
-    expect(useLibraryStore.getState().eInkMode).toBe(true);
+    expect(useSettingsStore.getState().eInkMode).toBe(true);
     expect(eInkClasses()).toBe(true);
   });
 });
 
-describe("e-ink display setting save (#115)", () => {
+describe("e-ink display setting save", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.isTauri = true;
@@ -105,15 +103,14 @@ describe("e-ink display setting save (#115)", () => {
     mocks.storeSets.length = 0;
     mocks.storeSaves = 0;
     mocks.failStoreLoad = false;
-    useLibraryStore.setState({ eInkMode: false });
-    useStorageStore.setState({ offlineStoragePath: "" });
+    useSettingsStore.setState({ eInkMode: false });
     document.documentElement.classList.remove("e-ink");
   });
 
   it("updates state and DOM optimistically before persisting", async () => {
-    await useLibraryStore.getState().setEInkMode(true);
+    await useSettingsStore.getState().setEInkMode(true);
 
-    expect(useLibraryStore.getState().eInkMode).toBe(true);
+    expect(useSettingsStore.getState().eInkMode).toBe(true);
     expect(eInkClasses()).toBe(true);
     expect(vi.mocked(safeStoreLoad)).toHaveBeenCalledWith("shelfsync_settings.json");
     expect(mocks.storeSets).toContainEqual(["e_ink_mode", true]);
@@ -123,20 +120,20 @@ describe("e-ink display setting save (#115)", () => {
 
   it("turns off the DOM class when e-ink is disabled", async () => {
     document.documentElement.classList.add("e-ink");
-    useLibraryStore.setState({ eInkMode: true });
+    useSettingsStore.setState({ eInkMode: true });
 
-    await useLibraryStore.getState().setEInkMode(false);
+    await useSettingsStore.getState().setEInkMode(false);
 
-    expect(useLibraryStore.getState().eInkMode).toBe(false);
+    expect(useSettingsStore.getState().eInkMode).toBe(false);
     expect(eInkClasses()).toBe(false);
   });
 
   it("routes a save failure through notifyError while keeping optimistic state", async () => {
     mocks.failStoreLoad = true;
 
-    await expect(useLibraryStore.getState().setEInkMode(true)).resolves.toBeUndefined();
+    await expect(useSettingsStore.getState().setEInkMode(true)).resolves.toBeUndefined();
 
-    expect(useLibraryStore.getState().eInkMode).toBe(true);
+    expect(useSettingsStore.getState().eInkMode).toBe(true);
     expect(eInkClasses()).toBe(true);
     expect(notifyError).toHaveBeenCalledWith(
       "Settings Error",
