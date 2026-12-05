@@ -39,10 +39,19 @@ mod ipc_argument_tests {
     #[test]
     fn every_frontend_payload_reaches_its_command() {
         let content = tempfile::tempdir().unwrap();
+        // App data resolves to `<data dir>/<identifier>`; an absolute
+        // identifier keeps the store plugin's writes inside the temp dir
+        // instead of the developer's real data directory.
+        let mut context = mock_context(noop_assets());
+        context.config_mut().identifier = content.path().join("app-data").display().to_string();
+        let credentials: super::credentials::SharedCredentialStore =
+            std::sync::Arc::new(crate::credentials::InMemorySessionStore::new());
         let app = mock_builder()
+            .plugin(tauri_plugin_store::Builder::new().build())
             .manage(super::offline::OfflineLibraryState::new(
                 content.path().to_path_buf(),
             ))
+            .manage(credentials)
             .invoke_handler(tauri::generate_handler![
                 super::opds::catalog::fetch_opds_catalog,
                 super::opds::catalog::resolve_opds_search,
@@ -51,9 +60,16 @@ mod ipc_argument_tests {
                 super::offline::refresh_offline_library,
                 super::offline::delete_offline_content,
                 super::offline::open_offline_content,
+                super::offline::list_offline_library,
                 super::offline::check_download_space,
+                super::credentials::opds_save_credential,
+                super::credentials::opds_load_credential,
+                super::credentials::opds_delete_credential,
+                super::saved_catalogs::opds_list_saved_catalogs,
+                super::saved_catalogs::opds_save_catalog,
+                super::saved_catalogs::opds_delete_catalog,
             ])
-            .build(mock_context(noop_assets()))
+            .build(context)
             .unwrap();
         let webview = WebviewWindowBuilder::new(&app, "main", Default::default())
             .build()
@@ -72,5 +88,13 @@ mod ipc_argument_tests {
                 );
             }
         }
+
+        // The saved-catalog commands persisted into the temp dir, not the
+        // developer's data directory.
+        assert!(content
+            .path()
+            .join("app-data")
+            .join("shelfsync_settings.json")
+            .exists());
     }
 }

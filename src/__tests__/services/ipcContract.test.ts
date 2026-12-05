@@ -1,8 +1,10 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { credentialsService } from "@/services/credentials";
 import { offlineLibraryClient } from "@/services/offlineLibrary";
 import { opdsClient } from "@/services/opdsClient";
+import { savedCatalogsService } from "@/services/savedCatalogs";
 import type { Publication } from "@/types/opds";
 import * as tauri from "@/utils/tauri";
 
@@ -122,13 +124,62 @@ describe("IPC argument contract", () => {
     expect(sentKeys("check_download_space")).toEqual(expectedKeys("check_download_space"));
   });
 
+  it("list_offline_library", async () => {
+    mockSafeInvoke.mockResolvedValueOnce({
+      complete: [],
+      downloading: [],
+      failed: [],
+      unavailable: [],
+      superseded: [],
+    });
+    await offlineLibraryClient.list();
+    expect(sentKeys("list_offline_library")).toEqual(expectedKeys("list_offline_library"));
+  });
+
+  it("opds_save_credential", async () => {
+    await credentialsService.save("https://example.com/opds", "reader", "pw");
+    expect(sentKeys("opds_save_credential")).toEqual(expectedKeys("opds_save_credential"));
+  });
+
+  it("opds_load_credential", async () => {
+    await credentialsService.load("https://example.com/opds", "reader");
+    expect(sentKeys("opds_load_credential")).toEqual(expectedKeys("opds_load_credential"));
+  });
+
+  it("opds_delete_credential", async () => {
+    await credentialsService.remove("https://example.com/opds", "reader");
+    expect(sentKeys("opds_delete_credential")).toEqual(expectedKeys("opds_delete_credential"));
+  });
+
+  it("opds_list_saved_catalogs", async () => {
+    await savedCatalogsService.list();
+    expect(sentKeys("opds_list_saved_catalogs")).toEqual(expectedKeys("opds_list_saved_catalogs"));
+  });
+
+  it("opds_save_catalog", async () => {
+    await savedCatalogsService.save("Example", "https://example.com/opds", "reader");
+    expect(sentKeys("opds_save_catalog")).toEqual(expectedKeys("opds_save_catalog"));
+  });
+
+  it("opds_delete_catalog", async () => {
+    await savedCatalogsService.delete("not-a-saved-catalog");
+    expect(sentKeys("opds_delete_catalog")).toEqual(expectedKeys("opds_delete_catalog"));
+  });
+
   it("covers every command in the fixture", () => {
     expect(Object.keys(commandArgs).sort()).toEqual([
       "check_download_space",
       "delete_offline_content",
       "download_opds_publication",
       "fetch_opds_catalog",
+      "list_offline_library",
       "opds_cancel_download",
+      "opds_delete_catalog",
+      "opds_delete_credential",
+      "opds_list_saved_catalogs",
+      "opds_load_credential",
+      "opds_save_catalog",
+      "opds_save_credential",
       "open_offline_content",
       "refresh_offline_library",
       "resolve_opds_search",
