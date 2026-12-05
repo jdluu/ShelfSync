@@ -95,20 +95,15 @@ export const OpdsCatalogView: React.FC<OpdsCatalogViewProps> = ({
           <div className="flex-1">
             <h3 className="font-bold">Unable to load catalog</h3>
             <p className="text-sm">{error}</p>
-            {tip && <p className="text-xs mt-2 opacity-90 font-medium">💡 {tip}</p>}
+            {tip && <p className="text-xs mt-2 font-medium">{tip}</p>}
           </div>
           {onRetry && (
             <Button variant="outline" size="sm" onClick={onRetry} className="btn-error">
-              <RefreshCw className="w-4 h-4 mr-1" />
+              <RefreshCw className="w-4 h-4 mr-1" aria-hidden="true" />
               Retry
             </Button>
           )}
         </div>
-        {onRetry && (
-          <Button variant="outline" onClick={onRetry} className="w-full sm:w-auto">
-            Try Again
-          </Button>
-        )}
       </div>
     );
   }

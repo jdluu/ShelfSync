@@ -163,24 +163,7 @@ describe("OpdsCatalogView", () => {
       expect(retry.getAttribute("type")).toBe("button");
     });
 
-    it("stamps the try again action with the shared outline full-width responsive button classes", () => {
-      render(
-        <OpdsCatalogView
-          catalog={undefined}
-          loading={false}
-          error="Connection failed"
-          page={1}
-          onPageChange={vi.fn()}
-          onRetry={vi.fn()}
-        />,
-      );
-
-      const tryAgain = screen.getByRole("button", { name: "Try Again" });
-      expect(tryAgain.getAttribute("class")).toBe("btn btn-outline w-full sm:w-auto");
-      expect(tryAgain.getAttribute("type")).toBe("button");
-    });
-
-    it("calls onRetry when the try again action is clicked", () => {
+    it("calls onRetry when Retry is clicked", () => {
       const onRetry = vi.fn();
       render(
         <OpdsCatalogView
@@ -193,7 +176,7 @@ describe("OpdsCatalogView", () => {
         />,
       );
 
-      fireEvent.click(screen.getByRole("button", { name: "Try Again" }));
+      fireEvent.click(screen.getByRole("button", { name: "Retry" }));
       expect(onRetry).toHaveBeenCalledTimes(1);
     });
   });

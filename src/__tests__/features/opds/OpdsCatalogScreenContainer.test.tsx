@@ -113,6 +113,28 @@ afterEach(() => {
 });
 
 describe("OpdsCatalogScreenContainer", () => {
+  describe("catalog errors", () => {
+    it("offers Retry after a failed load and shows the catalog once it succeeds", async () => {
+      renderContainer();
+      vi.mocked(opdsClient.fetchCatalog).mockRejectedValueOnce(new Error("HTTP 401 Unauthorized"));
+
+      fireEvent.change(screen.getByLabelText("Catalog URL"), {
+        target: { value: CATALOG_URL },
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Connect" }));
+
+      const retry = await screen.findByRole("button", { name: "Retry" });
+      expect(screen.getByText("HTTP 401 Unauthorized")).not.toBeNull();
+
+      vi.mocked(opdsClient.fetchCatalog).mockResolvedValueOnce(createCatalog());
+      fireEvent.click(retry);
+
+      expect(await screen.findByText("Dune")).not.toBeNull();
+      expect(screen.queryByText("HTTP 401 Unauthorized")).toBeNull();
+      expect(opdsClient.fetchCatalog).toHaveBeenCalledTimes(2);
+    });
+  });
+
   describe("connect flow", () => {
     it("calls fetchCatalog with entered credentials once enabled and defaults content root to ShelfSync", async () => {
       const view = renderContainer();
