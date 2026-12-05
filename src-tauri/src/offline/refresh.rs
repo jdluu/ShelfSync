@@ -313,7 +313,19 @@ mod tests {
     /// Seeds a previously downloaded book whose stored metadata and acquisition
     /// URL exactly match what a refresh of `meta` would compute.
     async fn seed_downloaded_book(env: &TestEnv, meta: &Publication) {
-        let metadata_json = serde_json::to_string(meta).unwrap();
+        // Stored metadata is what the client saw: a fetched feed, whose hrefs
+        // are resolved against the feed URL.
+        let mut seen = crate::opds::Catalog {
+            title: String::new(),
+            updated: None,
+            authors: vec![],
+            links: vec![],
+            navigation: vec![],
+            publications: vec![meta.clone()],
+            pagination: None,
+        };
+        seen.resolve_hrefs(&env.catalog_url);
+        let metadata_json = serde_json::to_string(&seen.publications[0]).unwrap();
         let upsert = env
             .store
             .upsert_publication(crate::persist::PublicationInput {

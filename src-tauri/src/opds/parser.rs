@@ -1,6 +1,6 @@
 use super::{
-    Acquisition, Catalog, NavigationLink, OpdsError, Pagination, Publication, RepresentativeLink,
-    Series,
+    Acquisition, Catalog, NavigationEntry, NavigationLink, OpdsError, Pagination, Publication,
+    RepresentativeLink, Series,
 };
 use quick_xml::escape;
 use quick_xml::events::Event;
@@ -25,6 +25,7 @@ pub fn parse_catalog_from_str(xml: &str) -> Result<Catalog, OpdsError> {
     let mut updated = None;
     let mut links = Vec::new();
     let mut publications = Vec::new();
+    let mut navigation = Vec::new();
     let mut total_results: Option<u32> = None;
     let mut pending_total = false;
     let mut items_per_page: Option<u32> = None;
@@ -96,6 +97,7 @@ pub fn parse_catalog_from_str(xml: &str) -> Result<Catalog, OpdsError> {
                     &mut updated,
                     &mut current_pub,
                     &mut publications,
+                    &mut navigation,
                     &mut current_state,
                     &mut text_buf,
                     &mut in_author,
@@ -122,10 +124,14 @@ pub fn parse_catalog_from_str(xml: &str) -> Result<Catalog, OpdsError> {
         }
     }
 
-    let next_href = links
-        .iter()
-        .find(|l| l.rel.as_deref() == Some("next"))
-        .map(|l| l.href.clone());
+    let link_with_rel = |rels: &[&str]| {
+        links
+            .iter()
+            .find(|l| l.rel.as_deref().is_some_and(|rel| rels.contains(&rel)))
+            .map(|l| l.href.clone())
+    };
+    let next_href = link_with_rel(&["next"]);
+    let previous_href = link_with_rel(&["previous", "prev"]);
     // Page size from OpenSearch itemsPerPage; otherwise this page's entry
     // count, which undercounts on a short last page.
     let pub_count = items_per_page.unwrap_or(publications.len().max(1) as u32);
@@ -140,16 +146,30 @@ pub fn parse_catalog_from_str(xml: &str) -> Result<Catalog, OpdsError> {
         updated,
         authors,
         links,
+        navigation,
         publications,
         pagination: Some(Pagination {
             page: 1,
             size: pub_count,
             total,
             next: next_href,
+            previous: previous_href,
         }),
     };
 
     Ok(catalog)
+}
+
+/// A link to another OPDS feed: an Atom catalog feed (OPDS 1.x) or an OPDS 2
+/// feed, but not a single-entry document or a download.
+fn is_feed_link(link: &Acquisition) -> bool {
+    let media_type = link.r#type.as_deref().unwrap_or("").to_ascii_lowercase();
+    let rel = link.rel.as_deref().unwrap_or("");
+    if rel.contains("acquisition") || media_type.contains("type=entry") {
+        return false;
+    }
+    media_type.starts_with("application/atom+xml")
+        || media_type.starts_with("application/opds+json")
 }
 
 fn trimmed_total(text: &str) -> Result<u32, ()> {
@@ -302,7 +322,11 @@ fn handle_publication_element(
                     _ => {}
                 }
             }
-            if is_image_link && !acq.href.is_empty() {
+            if !is_image_link && !acq.href.is_empty() && is_feed_link(&acq) {
+                if builder.feed_href.is_none() {
+                    builder.feed_href = Some(acq.href);
+                }
+            } else if is_image_link && !acq.href.is_empty() {
                 builder.representative = Some(RepresentativeLink {
                     href: acq.href.clone(),
                     r#type: acq.r#type.clone(),
@@ -391,6 +415,7 @@ fn handle_end(
     updated: &mut Option<String>,
     current_pub: &mut Option<PublicationBuilder>,
     publications: &mut Vec<Publication>,
+    navigation: &mut Vec<NavigationEntry>,
     state: &mut ParsingState,
     text: &mut str,
     in_author: &mut bool,
@@ -462,7 +487,9 @@ fn handle_end(
         }
         "entry" => {
             if let Some(builder) = current_pub.take() {
-                if let Some(publ) = builder.build() {
+                if let Some(entry) = builder.navigation_entry() {
+                    navigation.push(entry);
+                } else if let Some(publ) = builder.build() {
                     publications.push(publ);
                 }
             }
@@ -562,6 +589,8 @@ struct PublicationBuilder {
     categories: Vec<String>,
     descriptions: Vec<String>,
     links: Vec<Acquisition>,
+    /// The first link to another OPDS feed (a navigation entry's target).
+    feed_href: Option<String>,
     representative: Option<RepresentativeLink>,
     pending_collection: bool,
     pending_position_refines: Option<String>,
@@ -584,11 +613,35 @@ impl PublicationBuilder {
             categories: Vec::new(),
             descriptions: Vec::new(),
             links: Vec::new(),
+            feed_href: None,
             representative: None,
             pending_collection: false,
             pending_position_refines: None,
             series_refines_id: None,
         }
+    }
+
+    /// An entry with nothing to download that links to another feed is a
+    /// navigation entry (a shelf, a category, "Popular"), not a book.
+    fn navigation_entry(&self) -> Option<NavigationEntry> {
+        if !self.links.is_empty() {
+            return None;
+        }
+        let href = self.feed_href.clone()?;
+        Some(NavigationEntry {
+            id: if self.id.is_empty() {
+                href.clone()
+            } else {
+                self.id.clone()
+            },
+            title: if self.title.is_empty() {
+                "Untitled".to_string()
+            } else {
+                self.title.clone()
+            },
+            href,
+            summary: self.descriptions.first().cloned(),
+        })
     }
 
     fn build(self) -> Option<Publication> {
@@ -622,6 +675,71 @@ impl PublicationBuilder {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn navigation_entries_become_links_to_feeds_not_books() {
+        let xml = include_str!("../../test/fixtures/opds/navigation_feed.xml");
+        let catalog = parse_catalog(xml).unwrap();
+
+        let titles: Vec<_> = catalog
+            .navigation
+            .iter()
+            .map(|n| n.title.as_str())
+            .collect();
+        assert_eq!(titles, ["New Releases", "By Author"]);
+        assert_eq!(catalog.navigation[0].href, "/opds/new");
+        assert_eq!(catalog.navigation[1].href, "authors/");
+
+        // The entry with a download stays a publication; its single-entry
+        // alternate link is not mistaken for a feed.
+        assert_eq!(catalog.publications.len(), 1);
+        assert_eq!(catalog.publications[0].title, "A Real Book");
+        assert_eq!(catalog.publications[0].links.len(), 1);
+        assert_eq!(catalog.publications[0].links[0].href, "/books/1.epub");
+    }
+
+    #[test]
+    fn reads_next_and_previous_page_links() {
+        let xml = include_str!("../../test/fixtures/opds/navigation_feed.xml");
+        let pagination = parse_catalog(xml).unwrap().pagination.unwrap();
+        assert_eq!(pagination.next.as_deref(), Some("/opds?page=2"));
+        assert_eq!(pagination.previous.as_deref(), Some("/opds?page=0"));
+    }
+
+    #[test]
+    fn resolves_every_href_against_the_feed_url() {
+        let xml = include_str!("../../test/fixtures/opds/navigation_feed.xml");
+        let mut catalog = parse_catalog(xml).unwrap();
+        catalog.resolve_hrefs(&url::Url::parse("https://books.example.com/opds/").unwrap());
+
+        assert_eq!(
+            catalog.navigation[0].href,
+            "https://books.example.com/opds/new"
+        );
+        assert_eq!(
+            catalog.navigation[1].href,
+            "https://books.example.com/opds/authors/"
+        );
+        let book = &catalog.publications[0];
+        assert_eq!(book.links[0].href, "https://books.example.com/books/1.epub");
+        assert_eq!(
+            book.representative.as_ref().unwrap().href,
+            "https://books.example.com/covers/1.jpg"
+        );
+        let search = catalog
+            .links
+            .iter()
+            .find(|l| l.rel.as_deref() == Some("search"));
+        assert_eq!(
+            search.unwrap().href,
+            "https://books.example.com/opds/search.xml"
+        );
+        let pagination = catalog.pagination.unwrap();
+        assert_eq!(
+            pagination.next.as_deref(),
+            Some("https://books.example.com/opds?page=2")
+        );
+    }
 
     const FIXTURE_ROOT_CATALOG: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
 <feed xmlns="http://www.w3.org/2005/Atom" xmlns:opds="https://opds.org/schema/2010/feed">
