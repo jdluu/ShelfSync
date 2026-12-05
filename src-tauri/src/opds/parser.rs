@@ -27,6 +27,8 @@ pub fn parse_catalog_from_str(xml: &str) -> Result<Catalog, OpdsError> {
     let mut publications = Vec::new();
     let mut total_results: Option<u32> = None;
     let mut pending_total = false;
+    let mut items_per_page: Option<u32> = None;
+    let mut pending_items_per_page = false;
 
     let mut current_state = ParsingState::Catalog;
     let mut current_pub: Option<PublicationBuilder> = None;
@@ -62,10 +64,10 @@ pub fn parse_catalog_from_str(xml: &str) -> Result<Catalog, OpdsError> {
                                 "totalresults" | "totalResults" => {
                                     pending_total = true;
                                 }
-                                "link"
-                                | "opensearch:itemsperpage"
-                                | "opensearch:startindex"
-                                | "opensearch:query" => {}
+                                "itemsperpage" | "itemsPerPage" => {
+                                    pending_items_per_page = true;
+                                }
+                                "link" | "opensearch:startindex" | "opensearch:query" => {}
                                 _ => {}
                             }
                         }
@@ -106,6 +108,12 @@ pub fn parse_catalog_from_str(xml: &str) -> Result<Catalog, OpdsError> {
                     }
                     pending_total = false;
                 }
+                if pending_items_per_page {
+                    if let Ok(v) = trimmed_total(&text_buf) {
+                        items_per_page = Some(v).filter(|n| *n > 0);
+                    }
+                    pending_items_per_page = false;
+                }
                 text_buf.clear();
                 pending_identifier_scheme = None;
             }
@@ -118,7 +126,9 @@ pub fn parse_catalog_from_str(xml: &str) -> Result<Catalog, OpdsError> {
         .iter()
         .find(|l| l.rel.as_deref() == Some("next"))
         .map(|l| l.href.clone());
-    let pub_count = publications.len().max(1) as u32;
+    // Page size from OpenSearch itemsPerPage; otherwise this page's entry
+    // count, which undercounts on a short last page.
+    let pub_count = items_per_page.unwrap_or(publications.len().max(1) as u32);
     let total = total_results;
 
     let catalog = Catalog {
@@ -749,6 +759,32 @@ mod tests {
         let pagination = result.pagination.expect("pagination present");
         assert_eq!(pagination.total, Some(481));
         assert_eq!(pagination.next.as_deref(), Some("/catalog?page=2&size=50"));
+    }
+
+    #[test]
+    fn test_opensearch_items_per_page_sets_page_size() {
+        let feed = r#"<?xml version="1.0"?>
+<feed xmlns="http://www.w3.org/2005/Atom" xmlns:opensearch="http://a9.com/-/spec/opensearch/1.1/">
+  <title>Catalog</title>
+  <opensearch:totalResults>40</opensearch:totalResults>
+  <opensearch:itemsPerPage>8</opensearch:itemsPerPage>
+  <entry>
+    <id>urn:book:1</id>
+    <title>Only one on this page</title>
+  </entry>
+</feed>"#;
+        let pagination = parse_catalog(feed).unwrap().pagination.unwrap();
+        assert_eq!(pagination.size, 8, "page size comes from itemsPerPage");
+        assert_eq!(pagination.total, Some(40));
+    }
+
+    #[test]
+    fn test_page_size_falls_back_to_entry_count() {
+        let pagination = parse_catalog(FIXTURE_BOOK_ENTRY)
+            .unwrap()
+            .pagination
+            .unwrap();
+        assert_eq!(pagination.size, 2);
     }
 
     #[test]

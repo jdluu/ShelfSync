@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { OpdsCatalogView } from "@/features/opds/OpdsCatalogView";
-import type { Catalog, Publication } from "@/types/opds";
+import { catalogPageCount, OpdsCatalogView } from "@/features/opds/OpdsCatalogView";
+import type { Catalog, Pagination, Publication } from "@/types/opds";
 
 const createMockCatalog = (overrides?: Partial<Catalog>): Catalog => {
   return {
@@ -904,5 +904,53 @@ describe("OpdsCatalogView", () => {
       expect(screen.queryByRole("progressbar")).toBeNull();
       expect(screen.queryByText("80%")).toBeNull();
     });
+  });
+});
+
+describe("catalogPageCount", () => {
+  const pagination = (over: Partial<Pagination>): Pagination => ({
+    page: 1,
+    size: 8,
+    total: 40,
+    next: "https://example.com/opds?page=2",
+    ...over,
+  });
+
+  it("divides total results by page size", () => {
+    expect(catalogPageCount(pagination({}), 1)).toBe(5);
+  });
+
+  it("treats a page without a next link as the last page", () => {
+    expect(catalogPageCount(pagination({ next: null, size: 3 }), 5)).toBe(5);
+  });
+
+  it("never reports fewer pages than the next link implies", () => {
+    expect(catalogPageCount(pagination({ total: 10, size: 8 }), 3)).toBe(4);
+  });
+
+  it("is unknown without a total", () => {
+    expect(catalogPageCount(pagination({ total: null }), 1)).toBeNull();
+  });
+});
+
+describe("OpdsCatalogView pagination label", () => {
+  it("shows the page count, not the result count", () => {
+    render(
+      <OpdsCatalogView
+        catalog={{
+          title: "Gutenberg",
+          authors: [],
+          links: [],
+          publications: [],
+          pagination: { page: 1, size: 8, total: 40, next: "https://example.com/opds?page=2" },
+        }}
+        loading={false}
+        error={null}
+        page={1}
+        onPageChange={() => {}}
+      />,
+    );
+    expect(screen.getByText("Page 1 of 5")).not.toBeNull();
+    cleanup();
   });
 });
