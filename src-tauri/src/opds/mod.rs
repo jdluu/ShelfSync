@@ -15,6 +15,10 @@ mod pipeline_integration_tests;
 mod transport;
 mod verify;
 
+/// Provider id for catalogs reached over plain OPDS. Library records and
+/// stored credentials are scoped by it.
+pub const OPDS_PROVIDER: &str = "opds";
+
 pub use acquisition::{
     derive_filename, is_valid_media_type, plan_download_destination, publication_filename,
     select_acquisition, validate_download_url, DownloadPlan, MEDIA_TYPE_EPUB, MEDIA_TYPE_PDF,

@@ -11,8 +11,6 @@ use crate::offline::{
 use crate::opds::{CatalogConfig, OpdsClient};
 use crate::persist::{LibrarySnapshot, LibraryStore};
 
-const DEFAULT_PROVIDER: &str = "opds";
-
 /// Holds the offline library database and the content root it may touch.
 ///
 /// The store is opened asynchronously right after startup and registered only
@@ -75,7 +73,7 @@ pub async fn refresh_offline_library(
     }
 
     let config = CatalogConfig::new(
-        provider.unwrap_or_else(|| DEFAULT_PROVIDER.to_string()),
+        provider.unwrap_or_else(|| crate::opds::OPDS_PROVIDER.to_string()),
         parsed_url,
         username,
         password,

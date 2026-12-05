@@ -1,11 +1,15 @@
 use super::download_service::prepare_download_setup;
 use super::transport::sanitize_error_message;
+use crate::commands::offline::OfflineLibraryState;
 use crate::error::AppError;
 use crate::opds::{
-    download_file, plan_download_destination, DownloadError, ProgressCallback, Publication,
+    download_verified, InstallError, ProgressCallback, Publication, VerifiedDownloadRequest,
+    OPDS_PROVIDER,
 };
+use crate::persist::LibraryStore;
 use serde::Serialize;
 use std::collections::HashMap;
+use std::path::Path;
 use std::sync::{LazyLock, Mutex};
 use tauri::{command, AppHandle, Emitter};
 use tokio_util::sync::CancellationToken;
@@ -32,6 +36,8 @@ pub enum DownloadStatus {
 pub struct DownloadResult {
     pub local_path: String,
     pub media_type: String,
+    /// The library revision this download completed; deletion targets it.
+    pub revision_id: i64,
 }
 
 /// Active download cancellation slots keyed by publication id. The frontend
@@ -74,16 +80,73 @@ pub(crate) fn cancel_download_by_publication_id(publication_id: &str) -> bool {
     }
 }
 
-/// Races the download future against its cancellation token so a cancelled
-/// transfer stops streaming immediately.
-pub(crate) async fn run_cancellable_download(
-    token: CancellationToken,
-    download: impl std::future::Future<Output = Result<std::path::PathBuf, DownloadError>>,
-) -> Result<std::path::PathBuf, DownloadError> {
-    tokio::select! {
-        biased;
-        _ = token.cancelled() => Err(DownloadError::Cancelled),
-        result = download => result,
+fn install_error_message(err: &InstallError) -> AppError {
+    match err {
+        InstallError::Download(inner) => AppError::OpdsTransport(sanitize_error_message(inner)),
+        InstallError::Persist(inner) => AppError::OfflineLibrary(inner.to_string()),
+        other => AppError::OpdsTransport(other.to_string()),
+    }
+}
+
+/// Downloads one publication through the verified pipeline into the offline
+/// library: the file is staged, checked, moved into `content_root`, and a
+/// publication, acquisition, revision, and job are recorded for it.
+///
+/// While it runs, `opds_cancel_download` with the publication id cancels it;
+/// the job is then recorded as cancelled and no file is left behind.
+pub(crate) async fn run_recorded_download(
+    store: &LibraryStore,
+    content_root: &Path,
+    catalog_url: &str,
+    username: &str,
+    password: &str,
+    publication: &Publication,
+    progress_callback: Option<ProgressCallback>,
+) -> Result<DownloadResult, AppError> {
+    let setup = prepare_download_setup(catalog_url, username, password)?;
+
+    let cancellation = CancellationToken::new();
+    register_cancellation_slot(&publication.id, cancellation.clone());
+
+    let result = download_verified(
+        &setup.context,
+        store,
+        content_root,
+        publication,
+        VerifiedDownloadRequest {
+            provider: OPDS_PROVIDER.to_string(),
+            username: username.to_string(),
+            expected_length: None,
+            expected_hash: None,
+            hash_algorithm: None,
+        },
+        progress_callback,
+        Some(cancellation),
+    )
+    .await;
+
+    release_cancellation_slot(&publication.id);
+
+    let installed = result.map_err(|e| install_error_message(&e))?;
+    Ok(DownloadResult {
+        local_path: installed.final_path.to_string_lossy().to_string(),
+        media_type: installed.acquisition.media_type,
+        revision_id: installed.revision.id,
+    })
+}
+
+fn progress_event(
+    publication: &Publication,
+    bytes_received: u64,
+    total_bytes: Option<u64>,
+    status: DownloadStatus,
+) -> OpdsDownloadProgress {
+    OpdsDownloadProgress {
+        publication_id: publication.id.clone(),
+        title: publication.title.clone(),
+        bytes_received,
+        total_bytes,
+        status,
     }
 }
 
@@ -93,32 +156,13 @@ pub async fn download_opds_publication(
     username: String,
     password: String,
     publication: Publication,
-    content_root: String,
     app: AppHandle,
+    state: tauri::State<'_, OfflineLibraryState>,
 ) -> Result<DownloadResult, AppError> {
-    let setup = prepare_download_setup(&catalog_url, &username, &password)?;
-    let context = setup.context;
-    let config = &context.config;
-    let parsed_url = config.url.clone();
+    let store = state.store()?;
 
-    let content_root_path = std::path::Path::new(&content_root);
-    let plan = plan_download_destination(
-        content_root_path,
-        &publication,
-        &config.origin(),
-        &parsed_url,
-    )
-    .map_err(|e| AppError::OpdsTransport(e.to_string()))?;
-
-    let publication_id_orig = publication.id.clone();
-    let title_orig = publication.title.clone();
-
-    let cancellation = CancellationToken::new();
-    register_cancellation_slot(&publication_id_orig, cancellation.clone());
-
-    let app_clone = app.clone();
-    let pub_id_for_cb = publication_id_orig.clone();
-    let title_for_cb = title_orig.clone();
+    let app_for_progress = app.clone();
+    let publication_for_progress = publication.clone();
     let progress_callback: Option<ProgressCallback> =
         Some(Box::new(move |bytes_received, total_bytes| {
             let status = if bytes_received > 0 {
@@ -126,172 +170,190 @@ pub async fn download_opds_publication(
             } else {
                 DownloadStatus::Starting
             };
-
-            let payload = OpdsDownloadProgress {
-                publication_id: pub_id_for_cb.clone(),
-                title: title_for_cb.clone(),
-                bytes_received,
-                total_bytes,
-                status,
-            };
-
-            let _ = app_clone.emit("opds-download-progress", payload);
+            let _ = app_for_progress.emit(
+                "opds-download-progress",
+                progress_event(
+                    &publication_for_progress,
+                    bytes_received,
+                    total_bytes,
+                    status,
+                ),
+            );
         }));
 
-    let result = run_cancellable_download(
-        cancellation.clone(),
-        download_file(&plan, &context, content_root_path, progress_callback),
+    let result = run_recorded_download(
+        &store,
+        &state.content_root,
+        &catalog_url,
+        &username,
+        &password,
+        &publication,
+        progress_callback,
     )
     .await;
 
-    release_cancellation_slot(&publication_id_orig);
-
-    if let Ok(local_path) = result {
-        let final_path = local_path.to_string_lossy().to_string();
-        let payload = OpdsDownloadProgress {
-            publication_id: publication_id_orig.clone(),
-            title: title_orig.clone(),
-            bytes_received: 0,
-            total_bytes: None,
-            status: DownloadStatus::Completed,
-        };
-        let _ = app.emit("opds-download-progress", payload);
-
-        return Ok(DownloadResult {
-            local_path: final_path,
-            media_type: plan.media_type,
-        });
-    }
-
-    let err = result.unwrap_err();
-    let payload = OpdsDownloadProgress {
-        publication_id: publication_id_orig.clone(),
-        title: title_orig.clone(),
-        bytes_received: 0,
-        total_bytes: None,
-        status: DownloadStatus::Failed,
+    let status = if result.is_ok() {
+        DownloadStatus::Completed
+    } else {
+        DownloadStatus::Failed
     };
-    let _ = app.emit("opds-download-progress", payload);
-
-    Err(AppError::OpdsTransport(sanitize_error_message(&err)))
+    let _ = app.emit(
+        "opds-download-progress",
+        progress_event(&publication, 0, None, status),
+    );
+    result
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::opds::{CatalogConfig, DownloadContext};
+    use crate::opds::{Acquisition, MEDIA_TYPE_EPUB};
+    use crate::persist::JobState;
+    use axum::body::Body;
+    use axum::http::StatusCode;
     use axum::{routing::get, Router};
     use axum_test::TestServer;
-    use url::Url;
+    use std::collections::HashMap;
+    use std::io::Write;
+    use std::time::Duration;
 
-    #[tokio::test]
-    async fn cancellable_download_stops_when_token_fires() {
-        use std::path::PathBuf;
-        use std::time::Duration;
-
-        let token = CancellationToken::new();
-        let never_finishes: std::future::Pending<Result<PathBuf, DownloadError>> =
-            std::future::pending();
-
-        let token_for_cancel = token.clone();
-        tokio::spawn(async move {
-            tokio::time::sleep(Duration::from_millis(50)).await;
-            token_for_cancel.cancel();
-        });
-
-        let result = run_cancellable_download(token, never_finishes).await;
-        assert!(
-            matches!(result, Err(DownloadError::Cancelled)),
-            "expected Cancelled, got {result:?}"
-        );
+    fn epub_bytes() -> Vec<u8> {
+        let mut writer = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+        let options = zip::write::SimpleFileOptions::default()
+            .compression_method(zip::CompressionMethod::Stored);
+        writer.start_file("mimetype", options).unwrap();
+        writer.write_all(MEDIA_TYPE_EPUB.as_bytes()).unwrap();
+        writer.finish().unwrap().into_inner()
     }
 
-    #[tokio::test]
-    async fn cancellable_download_returns_result_without_cancellation() {
-        use std::path::PathBuf;
-
-        let token = CancellationToken::new();
-        let download = std::future::ready(Ok(PathBuf::from("/tmp/book.epub")));
-
-        let result = run_cancellable_download(token, download).await;
-        assert_eq!(result.unwrap(), PathBuf::from("/tmp/book.epub"));
+    fn publication(id: &str) -> Publication {
+        Publication {
+            id: id.to_string(),
+            updated: None,
+            title: "Dune".to_string(),
+            authors: vec![],
+            pubdate: None,
+            publisher: None,
+            categories: Vec::new(),
+            identifiers: HashMap::new(),
+            series: None,
+            languages: vec![],
+            relations: vec![],
+            descriptions: vec![],
+            links: vec![Acquisition {
+                href: "/book.epub".to_string(),
+                r#type: Some(MEDIA_TYPE_EPUB.to_string()),
+                media_type: Some(MEDIA_TYPE_EPUB.to_string()),
+                cost: None,
+                rel: Some("acquisition".to_string()),
+            }],
+            providers: None,
+            representative: None,
+        }
     }
 
-    #[tokio::test]
-    async fn slow_transfer_is_aborted_by_registered_slot() {
-        use crate::opds::{DownloadPlan, MEDIA_TYPE_EPUB};
-        use axum::body::Body;
-        use axum::response::IntoResponse;
-        use std::path::PathBuf;
-        use std::time::Duration;
+    struct Library {
+        _dir: tempfile::TempDir,
+        store: LibraryStore,
+        content_root: std::path::PathBuf,
+    }
 
-        // A server that dribbles bytes forever; without propagation the
-        // transfer would run to completion regardless of cancel calls.
-        let handler = || async {
-            let throttled = futures_util::stream::unfold(0u32, |counter| async move {
-                tokio::time::sleep(Duration::from_millis(50)).await;
-                Some((
-                    Ok::<_, std::convert::Infallible>(axum::body::Bytes::from_static(b"chunk")),
-                    counter + 1,
-                ))
-            });
-            (axum::http::StatusCode::OK, Body::from_stream(throttled)).into_response()
-        };
-
-        let app = Router::new().route("/book.epub", get(handler));
-        let server = TestServer::builder().http_transport().build(app);
-        let base_url = server
-            .server_url("/book.epub")
-            .map(|u| {
-                format!(
-                    "{}://{}:{}",
-                    u.scheme(),
-                    u.host_str().unwrap_or(""),
-                    u.port().unwrap_or(80)
-                )
-            })
-            .unwrap();
-        let url = Url::parse(&format!("{base_url}/book.epub")).unwrap();
-
+    async fn library() -> Library {
         let dir = tempfile::tempdir().unwrap();
-        let config = CatalogConfig::new(
-            "download",
-            Url::parse(&base_url).unwrap(),
-            "user",
-            "pass".to_string(),
-        )
-        .unwrap();
-        let context = DownloadContext::new(crate::opds::download_http_client().unwrap(), config);
-        let plan = DownloadPlan {
-            url,
-            destination: PathBuf::from("book.epub"),
-            filename: "book.epub".to_string(),
-            media_type: MEDIA_TYPE_EPUB.to_string(),
-        };
+        let store = LibraryStore::open(dir.path().join("client.db"))
+            .await
+            .unwrap();
+        let content_root = dir.path().join("content");
+        std::fs::create_dir_all(&content_root).unwrap();
+        Library {
+            _dir: dir,
+            store,
+            content_root,
+        }
+    }
 
-        let token = CancellationToken::new();
-        register_cancellation_slot("cancel-slow-book", token.clone());
+    fn catalog_url(server: &TestServer) -> String {
+        server.server_url("/opds").unwrap().to_string()
+    }
 
-        let download = download_file(&plan, &context, dir.path(), None);
-        let waiter = {
-            let token = token.clone();
-            async move {
-                tokio::time::sleep(Duration::from_millis(200)).await;
-                assert!(cancel_download_by_publication_id("cancel-slow-book"));
-                token.cancel();
-            }
-        };
-
-        let (result, _) = tokio::join!(run_cancellable_download(token, download), waiter);
-        assert!(
-            matches!(result, Err(DownloadError::Cancelled)),
-            "expected the in-flight transfer to abort with Cancelled"
+    #[tokio::test]
+    async fn a_finished_download_lands_in_the_library_as_complete() {
+        let body = epub_bytes();
+        let served = body.clone();
+        let app = Router::new().route(
+            "/book.epub",
+            get(move || {
+                let served = served.clone();
+                async move { (StatusCode::OK, [("content-type", MEDIA_TYPE_EPUB)], served) }
+            }),
         );
+        let server = TestServer::builder().http_transport().build(app);
+        let lib = library().await;
 
-        // The command path releases its slot once the transfer settles; a
-        // later cancel must then report no match.
-        release_cancellation_slot("cancel-slow-book");
-        assert!(!cancel_download_by_publication_id("cancel-slow-book"));
+        let result = run_recorded_download(
+            &lib.store,
+            &lib.content_root,
+            &catalog_url(&server),
+            "",
+            "",
+            &publication("urn:dune"),
+            None,
+        )
+        .await
+        .expect("download should succeed");
+
+        assert_eq!(std::fs::read(&result.local_path).unwrap(), body);
+        let canonical_root = std::fs::canonicalize(&lib.content_root).unwrap();
+        assert!(std::path::Path::new(&result.local_path).starts_with(canonical_root));
+        let snapshot = lib.store.library_snapshot().await.unwrap();
+        assert_eq!(snapshot.complete.len(), 1);
+        assert_eq!(snapshot.complete[0].canonical_id, "urn:dune");
+        assert_eq!(snapshot.complete[0].revision_id, result.revision_id);
+        assert_eq!(snapshot.complete[0].provider, OPDS_PROVIDER);
+    }
+
+    #[tokio::test]
+    async fn cancelling_by_publication_id_stops_the_transfer_and_records_it() {
+        let app = Router::new().route(
+            "/book.epub",
+            get(|| async {
+                let trickle = futures_util::stream::unfold((), |_| async {
+                    tokio::time::sleep(Duration::from_millis(50)).await;
+                    Some((
+                        Ok::<_, std::convert::Infallible>(axum::body::Bytes::from_static(b"x")),
+                        (),
+                    ))
+                });
+                (
+                    StatusCode::OK,
+                    [("content-type", MEDIA_TYPE_EPUB)],
+                    Body::from_stream(trickle),
+                )
+            }),
+        );
+        let server = TestServer::builder().http_transport().build(app);
+        let lib = library().await;
+        let book = publication("urn:cancel-me");
+        let url = catalog_url(&server);
+
+        let canceller = async {
+            tokio::time::sleep(Duration::from_millis(200)).await;
+            assert!(cancel_download_by_publication_id("urn:cancel-me"));
+        };
+        let download =
+            run_recorded_download(&lib.store, &lib.content_root, &url, "", "", &book, None);
+        let (result, ()) = tokio::join!(download, canceller);
+
+        let err = result.expect_err("a cancelled download must not succeed");
+        assert!(err.to_string().contains("cancelled"), "got {err}");
+        assert_eq!(std::fs::read_dir(&lib.content_root).unwrap().count(), 0);
+        let snapshot = lib.store.library_snapshot().await.unwrap();
+        assert!(snapshot.complete.is_empty());
+        assert_eq!(snapshot.failed[0].job_state, Some(JobState::Cancelled));
+        assert!(
+            !cancel_download_by_publication_id("urn:cancel-me"),
+            "the slot is released once the download settles"
+        );
     }
 
     #[test]
