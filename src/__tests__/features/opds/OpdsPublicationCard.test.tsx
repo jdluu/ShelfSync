@@ -188,7 +188,6 @@ describe("OpdsPublicationCard with download props", () => {
           ],
         })}
         catalogUrl="https://example.com/opds"
-        contentRoot="/content"
       />,
     );
 
@@ -220,7 +219,6 @@ describe("OpdsPublicationCard with download props", () => {
           links: [{ href: "https://example.com/book.epub", media_type: "application/epub+zip" }],
         })}
         catalogUrl="https://example.com/opds"
-        contentRoot="/content"
         onDownload={onDownload}
       />,
     );
@@ -244,7 +242,6 @@ describe("OpdsPublicationCard with download props", () => {
         catalogUrl="https://example.com/opds"
         transientUsername="user"
         transientPassword="pass"
-        contentRoot="/content"
         onDownload={onDownload}
       />,
     );
@@ -266,7 +263,6 @@ describe("OpdsPublicationCard with download props", () => {
           ],
         })}
         catalogUrl="https://example.com/opds"
-        contentRoot="/content"
         onDownload={onDownload}
       />,
     );
@@ -287,7 +283,6 @@ describe("OpdsPublicationCard with download props", () => {
           links: [{ href: "https://example.com/book.epub", media_type: "application/epub+zip" }],
         })}
         catalogUrl="https://example.com/opds"
-        contentRoot="/content"
         onDownload={onDownload}
       />,
     );
@@ -312,7 +307,6 @@ describe("OpdsPublicationCard with download props", () => {
         catalogUrl="https://example.com/opds"
         transientUsername="user"
         transientPassword="pass"
-        contentRoot="/content"
         onDownload={onDownload}
       />,
     );
@@ -336,7 +330,6 @@ describe("OpdsPublicationCard with download props", () => {
           links: [{ href: "https://example.com/book.epub", media_type: "application/epub+zip" }],
         })}
         catalogUrl="https://example.com/opds"
-        contentRoot="/content"
         onDownload={onDownload}
         downloadStatus="downloading"
       />,
@@ -355,7 +348,6 @@ describe("OpdsPublicationCard with download props", () => {
           links: [{ href: "https://example.com/book.epub", media_type: "application/epub+zip" }],
         })}
         catalogUrl="https://example.com/opds"
-        contentRoot="/content"
         onDownload={onDownload}
         downloadStatus="completed"
         downloadLocalPath="/content/Test_Book.epub"
@@ -375,7 +367,6 @@ describe("OpdsPublicationCard with download props", () => {
           links: [{ href: "https://example.com/book.epub", media_type: "application/epub+zip" }],
         })}
         catalogUrl="https://example.com/opds"
-        contentRoot="/content"
         onDownload={onDownload}
         downloadStatus="failed"
         downloadErrorMessage="Download failed: Network error"
@@ -414,7 +405,6 @@ describe("OpdsPublicationCard with download props", () => {
           links: [{ href: "https://example.com/book.epub", media_type: "application/epub+zip" }],
         })}
         catalogUrl="https://example.com/opds"
-        contentRoot="/content"
         downloadStatus="downloading"
       />,
     );
@@ -434,7 +424,6 @@ describe("OpdsPublicationCard download progress", () => {
           links: [{ href: "https://example.com/book.epub", media_type: "application/epub+zip" }],
         })}
         catalogUrl="https://example.com/opds"
-        contentRoot="/content"
         onDownload={vi.fn()}
         downloadStatus="downloading"
         downloadProgress={downloadProgress ?? null}
@@ -464,7 +453,6 @@ describe("OpdsPublicationCard download progress", () => {
       <OpdsPublicationCard
         publication={createMockPublication({ title: "Idle Book" })}
         catalogUrl="https://example.com/opds"
-        contentRoot="/content"
         onDownload={vi.fn()}
         downloadStatus="completed"
         downloadLocalPath="/content/idle.epub"
@@ -491,7 +479,6 @@ describe("OpdsPublicationCard format dropdown dismissal", () => {
           ],
         })}
         catalogUrl="https://example.com/opds"
-        contentRoot="/content"
         onDownload={vi.fn()}
       />,
     );

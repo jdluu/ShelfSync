@@ -55,8 +55,6 @@ const OpdsCatalogScreenContainer: React.FC = () => {
         error={catalogQuery.error?.message ?? null}
         page={connection.page}
         onPageChange={connection.changePage}
-        contentRoot={connection.contentRoot}
-        onContentRootChange={connection.setContentRoot}
         downloadStatuses={downloads.downloadStatuses}
         downloadErrors={downloads.downloadErrors}
         downloadLocalPaths={downloads.downloadLocalPaths}
@@ -84,7 +82,6 @@ const OpdsCatalogScreenContainer: React.FC = () => {
           catalogUrl={connection.url.trim()}
           transientUsername={connection.username}
           transientPassword={connection.password}
-          contentRoot={connection.contentRoot}
           onDownload={downloads.handleDownload}
           onCancelDownload={cancelDownload}
           downloadStatus={downloads.downloadStatuses[orchestration.detailPublication.id]}

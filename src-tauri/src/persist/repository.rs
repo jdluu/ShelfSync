@@ -11,7 +11,7 @@ use super::store::LibraryStore;
 /// Persistence operations consumed by the offline/download pipeline.
 ///
 /// The method set is derived from today's production call sites:
-/// - download pipeline (`opds::install::download_verified_epub`)
+/// - download pipeline (`opds::install::download_verified`)
 /// - catalog reconciliation (`offline::refresh`)
 /// - startup recovery and local deletion (`offline::maintenance`)
 /// - library view command (`commands::offline::list_offline_library`)

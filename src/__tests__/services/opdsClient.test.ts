@@ -124,7 +124,6 @@ describe("opdsClient.downloadPublication", () => {
       catalogUrl: "https://example.com/opds",
       transientUsername: "testuser",
       transientPassword: "testpass",
-      contentRoot: "/content",
     };
     const publication = {
       id: "book-1",
@@ -165,7 +164,6 @@ describe("opdsClient.downloadPublication", () => {
         providers: undefined,
         representative: undefined,
       },
-      content_root: "/content",
     });
   });
 
@@ -174,7 +172,6 @@ describe("opdsClient.downloadPublication", () => {
       catalogUrl: "https://example.com/opds",
       transientUsername: "user",
       transientPassword: "pass",
-      contentRoot: "/content",
     };
     const publication = {
       id: "book-1",
@@ -209,7 +206,6 @@ describe("opdsClient.downloadPublication", () => {
       catalogUrl: "https://example.com/opds",
       transientUsername: "user",
       transientPassword: "pass",
-      contentRoot: "/content",
     };
     const publication = {
       id: "book-1",
@@ -233,7 +229,6 @@ describe("opdsClient.downloadPublication", () => {
       catalogUrl: "https://example.com/opds",
       transientUsername: "user",
       transientPassword: "pass",
-      contentRoot: "/content",
     };
     const publication = {
       id: "book-1",
@@ -257,7 +252,6 @@ describe("opdsClient.downloadPublication", () => {
       catalogUrl: "https://example.com/opds",
       transientUsername: "secret_user",
       transientPassword: "secret_password",
-      contentRoot: "/content",
     };
     const publication = {
       id: "book-1",

@@ -16,7 +16,6 @@ export interface UsePublicationStateParams {
   catalogUrl?: string;
   transientUsername?: string;
   transientPassword?: string;
-  contentRoot?: string;
   onDownload?: (
     config: DownloadConfig,
     publication: Publication,
@@ -36,7 +35,6 @@ export function usePublicationState({
   catalogUrl,
   transientUsername,
   transientPassword,
-  contentRoot,
   onDownload,
   onCancelDownload,
   downloadStatus = "idle",
@@ -45,7 +43,7 @@ export function usePublicationState({
   downloadErrorMessage = null,
   libraryInfo = null,
 }: UsePublicationStateParams) {
-  const hasDownloadConfig = catalogUrl && contentRoot && onDownload;
+  const hasDownloadConfig = catalogUrl && onDownload;
   const hasAcquisitionLinks = hasDownloadableFormats(publication);
 
   const primaryRecord = libraryInfo?.primary ?? null;
@@ -85,7 +83,6 @@ export function usePublicationState({
           catalogUrl,
           transientUsername,
           transientPassword,
-          contentRoot,
         },
         publication,
         selectedFormat,
@@ -106,7 +103,7 @@ export function usePublicationState({
     setShowFormatMenu(false);
     try {
       await onDownload(
-        { catalogUrl, transientUsername, transientPassword, contentRoot },
+        { catalogUrl, transientUsername, transientPassword },
         publication,
         retryableRecord.media_type as MediaType,
       );

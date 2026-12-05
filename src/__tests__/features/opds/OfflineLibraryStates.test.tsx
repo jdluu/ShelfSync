@@ -113,7 +113,6 @@ describe("OpdsPublicationCard offline library states", () => {
       <OpdsPublicationCard
         publication={createMockPublication()}
         catalogUrl="https://example.com/opds"
-        contentRoot="/content"
         onDownload={onDownload}
         libraryInfo={libraryInfo({
           ...baseRecord,

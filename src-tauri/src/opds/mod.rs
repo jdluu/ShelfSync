@@ -15,6 +15,10 @@ mod pipeline_integration_tests;
 mod transport;
 mod verify;
 
+/// Provider id for catalogs reached over plain OPDS. Library records and
+/// stored credentials are scoped by it.
+pub const OPDS_PROVIDER: &str = "opds";
+
 pub use acquisition::{
     derive_filename, is_valid_media_type, plan_download_destination, publication_filename,
     select_acquisition, validate_download_url, DownloadPlan, MEDIA_TYPE_EPUB, MEDIA_TYPE_PDF,
@@ -26,8 +30,9 @@ pub use downloader::{
 pub use errors::{AcquisitionError, DownloadError, OpdsTransportError};
 pub use http_client::{ClientPagination, OpdsClient};
 pub use install::{
-    download_verified_epub, safe_join, safe_remove_within_root, sha256_file, validate_epub_zip,
-    InstallError, InstalledDownload, VerifiedEpubRequest, DEFAULT_MAX_ATTEMPTS,
+    download_verified, safe_join, safe_remove_within_root, sha256_file,
+    validate_downloaded_content, validate_epub_zip, InstallError, InstalledDownload,
+    VerifiedDownloadRequest, DEFAULT_MAX_ATTEMPTS,
 };
 pub use parser::parse_catalog;
 pub use parser::parse_catalog_from_str;

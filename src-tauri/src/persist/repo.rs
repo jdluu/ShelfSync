@@ -97,7 +97,7 @@ pub fn ensure_catalog_account(
 ) -> Result<CatalogAccount, PersistError> {
     require_non_empty("provider", provider)?;
     let normalized_url = normalize_canonical_url(base_url)?;
-    require_non_empty("username", username)?;
+    // An empty username is the anonymous account of a public catalog.
 
     queries::insert_catalog_account_if_absent(
         conn,

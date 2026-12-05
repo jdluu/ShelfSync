@@ -20,14 +20,12 @@ interface OpdsCatalogViewProps {
     catalogUrl: string;
     transientUsername?: string;
     transientPassword?: string;
-    contentRoot: string;
   };
   onDownload?: (
     config: {
       catalogUrl: string;
       transientUsername?: string;
       transientPassword?: string;
-      contentRoot: string;
     },
     publication: Publication,
     format: MediaType,
@@ -180,7 +178,6 @@ export const OpdsCatalogView: React.FC<OpdsCatalogViewProps> = ({
                   catalogUrl={downloadConfig?.catalogUrl}
                   transientUsername={downloadConfig?.transientUsername}
                   transientPassword={downloadConfig?.transientPassword}
-                  contentRoot={downloadConfig?.contentRoot}
                   onDownload={hasDownloadProps ? onDownload : undefined}
                   onCancelDownload={
                     onCancelDownload ? () => onCancelDownload(publication.id) : undefined

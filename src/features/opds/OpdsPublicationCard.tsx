@@ -21,13 +21,11 @@ interface OpdsPublicationCardProps {
   catalogUrl?: string;
   transientUsername?: string;
   transientPassword?: string;
-  contentRoot?: string;
   onDownload?: (
     config: {
       catalogUrl: string;
       transientUsername?: string;
       transientPassword?: string;
-      contentRoot: string;
     },
     publication: Publication,
     format: MediaType,
@@ -49,7 +47,6 @@ export const OpdsPublicationCard: React.FC<OpdsPublicationCardProps> = ({
   catalogUrl,
   transientUsername,
   transientPassword,
-  contentRoot,
   onDownload,
   onCancelDownload,
   downloadStatus,
@@ -90,7 +87,6 @@ export const OpdsPublicationCard: React.FC<OpdsPublicationCardProps> = ({
     catalogUrl,
     transientUsername,
     transientPassword,
-    contentRoot,
     onDownload,
     onCancelDownload,
     downloadStatus,

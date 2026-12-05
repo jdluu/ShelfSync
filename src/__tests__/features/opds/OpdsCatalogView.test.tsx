@@ -665,7 +665,6 @@ describe("OpdsCatalogView", () => {
             catalogUrl: "https://example.com/opds",
             transientUsername: "user",
             transientPassword: "pass",
-            contentRoot: "/content",
           }}
           onDownload={onDownload}
         />,
@@ -694,7 +693,6 @@ describe("OpdsCatalogView", () => {
           onPageChange={vi.fn()}
           downloadConfig={{
             catalogUrl: "https://example.com/opds",
-            contentRoot: "/content",
           }}
           onDownload={vi.fn()}
           downloadStatuses={{ "pub-status-1": "downloading" }}
@@ -723,7 +721,6 @@ describe("OpdsCatalogView", () => {
           onPageChange={vi.fn()}
           downloadConfig={{
             catalogUrl: "https://example.com/opds",
-            contentRoot: "/content",
           }}
           onDownload={vi.fn()}
           downloadErrors={{ "pub-error-1": "Network error" }}
@@ -753,7 +750,6 @@ describe("OpdsCatalogView", () => {
           onPageChange={vi.fn()}
           downloadConfig={{
             catalogUrl: "https://example.com/opds",
-            contentRoot: "/content",
           }}
           onDownload={onDownload}
         />,
@@ -780,7 +776,6 @@ describe("OpdsCatalogView", () => {
           onPageChange={vi.fn()}
           downloadConfig={{
             catalogUrl: "https://example.com/opds",
-            contentRoot: "/content",
           }}
         />,
       );
@@ -835,7 +830,6 @@ describe("OpdsCatalogView", () => {
           onPageChange={vi.fn()}
           downloadConfig={{
             catalogUrl: "https://example.com/opds",
-            contentRoot: "/content",
           }}
           onDownload={vi.fn()}
           downloadStatuses={{ "pub-progress-1": "downloading" }}
@@ -867,7 +861,6 @@ describe("OpdsCatalogView", () => {
           onPageChange={vi.fn()}
           downloadConfig={{
             catalogUrl: "https://example.com/opds",
-            contentRoot: "/content",
           }}
           onDownload={vi.fn()}
           downloadStatuses={{ "pub-progress-2": "downloading" }}
@@ -901,7 +894,6 @@ describe("OpdsCatalogView", () => {
           onPageChange={vi.fn()}
           downloadConfig={{
             catalogUrl: "https://example.com/opds",
-            contentRoot: "/content",
           }}
           onDownload={vi.fn()}
           downloadStatuses={{ "pub-progress-3": "idle" }}

@@ -84,7 +84,6 @@ export interface DownloadConfig {
   catalogUrl: string;
   transientUsername?: string;
   transientPassword?: string;
-  contentRoot: string;
 }
 
 export interface DownloadProgress {

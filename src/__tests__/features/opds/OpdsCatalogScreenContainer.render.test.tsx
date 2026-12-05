@@ -96,9 +96,6 @@ describe("OpdsCatalogScreenContainer rendering", () => {
       expect(screen.queryByRole("heading", { name: "Dune" })).not.toBeNull();
     });
 
-    const contentRootInput = screen.getByLabelText("Content root") as HTMLInputElement;
-    expect(contentRootInput.value).toBe("ShelfSync");
-
     // Catalog header and publication card landmarks.
     expect(screen.getByText("Test Catalog")).not.toBeNull();
     expect(screen.getByText("Frank Herbert")).not.toBeNull();

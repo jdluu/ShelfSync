@@ -67,7 +67,6 @@ describe("useOpdsDownload", () => {
         catalogUrl: "https://example.com/opds",
         transientUsername: "user",
         transientPassword: "pass",
-        contentRoot: "/content",
       };
       const publication = {
         id: "pub-1",
@@ -105,7 +104,6 @@ describe("useOpdsDownload", () => {
         catalogUrl: "https://example.com/opds",
         transientUsername: "user",
         transientPassword: "pass",
-        contentRoot: "/content",
       };
       const publication = {
         id: "pub-2",
@@ -144,7 +142,6 @@ describe("useOpdsDownload", () => {
         catalogUrl: "https://example.com/opds",
         transientUsername: "user",
         transientPassword: "pass",
-        contentRoot: "/content",
       };
       const publication = {
         id: "pub-filter-1",
@@ -181,7 +178,6 @@ describe("useOpdsDownload", () => {
         catalogUrl: "https://example.com/opds",
         transientUsername: "user",
         transientPassword: "pass",
-        contentRoot: "/content",
       };
       const publication = {
         id: "pub-unmount",
@@ -217,7 +213,6 @@ describe("useOpdsDownload", () => {
             catalogUrl: "https://example.com/opds",
             transientUsername: "user",
             transientPassword: "pass",
-            contentRoot: "/content",
           },
           {
             id: "pub-cancel",
@@ -258,7 +253,6 @@ describe("useOpdsDownload", () => {
         catalogUrl: "https://example.com/opds",
         transientUsername: "user",
         transientPassword: "pass",
-        contentRoot: "/content",
       };
       const publication = {
         id: "pub-browser",
@@ -303,7 +297,6 @@ describe("useOpdsDownload", () => {
         catalogUrl: "https://example.com/opds",
         transientUsername: "secret_user",
         transientPassword: "secret_password",
-        contentRoot: "/content",
       };
       const publication = {
         id: "pub-creds",

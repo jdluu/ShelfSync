@@ -126,6 +126,9 @@ pub enum DownloadError {
     #[error("Invalid EPUB archive: {0}")]
     InvalidZip(String),
 
+    #[error("Invalid PDF file: {0}")]
+    InvalidPdf(String),
+
     #[error("Destination path invalid: {0}")]
     InvalidDestination(String),
 
