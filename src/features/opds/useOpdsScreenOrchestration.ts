@@ -1,4 +1,6 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useState } from "react";
+import { opdsQueries } from "@/hooks/useOpdsCatalog";
 import { savedCatalogsService } from "@/services/savedCatalogs";
 import type { Publication } from "@/types/opds";
 import { notifyOpdsError } from "@/utils/notifyOpdsError";
@@ -23,11 +25,15 @@ export function useOpdsScreenOrchestration({
 }: UseOpdsScreenOrchestrationParams) {
   const [detailPublication, setDetailPublication] = useState<Publication | null>(null);
   const [savedCatalogsKey, setSavedCatalogsKey] = useState(0);
+  const queryClient = useQueryClient();
 
   const handleDisconnect = useCallback(() => {
     connection.disconnect();
     downloads.clearDownloads();
-  }, [connection.disconnect, downloads.clearDownloads]);
+    // Query keys leave credentials out, so cached pages must not outlive the
+    // session: the next person to connect may use other credentials.
+    queryClient.removeQueries({ queryKey: opdsQueries.all });
+  }, [connection.disconnect, downloads.clearDownloads, queryClient]);
 
   const handleSaveCatalog = useCallback(async () => {
     try {

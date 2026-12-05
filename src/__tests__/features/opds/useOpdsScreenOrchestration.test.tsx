@@ -1,4 +1,6 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook } from "@testing-library/react";
+import type React from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   type UseOpdsScreenOrchestrationParams,
@@ -32,6 +34,11 @@ const makePublication = (id: string): Publication => ({
   links: [],
 });
 
+let queryClient: QueryClient;
+const wrapper = ({ children }: { children: React.ReactNode }) => (
+  <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+);
+
 describe("useOpdsScreenOrchestration", () => {
   let connection: UseOpdsScreenOrchestrationParams["connection"];
   let downloads: UseOpdsScreenOrchestrationParams["downloads"];
@@ -46,11 +53,13 @@ describe("useOpdsScreenOrchestration", () => {
       clearDownloads: vi.fn(),
     };
     vi.clearAllMocks();
+    queryClient = new QueryClient();
   });
 
   const render = () =>
     renderHook((props: UseOpdsScreenOrchestrationParams) => useOpdsScreenOrchestration(props), {
       initialProps: { connection, downloads },
+      wrapper,
     });
 
   describe("disconnect orchestration", () => {
@@ -63,6 +72,20 @@ describe("useOpdsScreenOrchestration", () => {
 
       expect(connection.disconnect).toHaveBeenCalledTimes(1);
       expect(downloads.clearDownloads).toHaveBeenCalledTimes(1);
+    });
+
+    it("forgets cached catalog pages so the next session cannot see them", () => {
+      const key = ["opds", "catalog", "https://example.com/opds", "page-1"];
+      queryClient.setQueryData(key, { title: "Alice's shelf" });
+      queryClient.setQueryData(["unrelated"], 1);
+      const { result } = render();
+
+      act(() => {
+        result.current.handleDisconnect();
+      });
+
+      expect(queryClient.getQueryData(key)).toBeUndefined();
+      expect(queryClient.getQueryData(["unrelated"])).toBe(1);
     });
   });
 
@@ -105,6 +128,7 @@ describe("useOpdsScreenOrchestration", () => {
             connection: { ...connection, url: "   " },
             downloads,
           },
+          wrapper,
         },
       );
 
