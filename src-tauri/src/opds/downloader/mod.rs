@@ -755,7 +755,7 @@ mod tests {
         assert!(downloaded.exists());
         assert_eq!(std::fs::read(&downloaded).unwrap(), content);
 
-        let expected_path = dest_root.join("Test_Book.epub");
+        let expected_path = dest_root.join(&plan.destination);
         assert_eq!(
             downloaded, expected_path,
             "File should be exactly at dest_root/filename, not double-nested"
