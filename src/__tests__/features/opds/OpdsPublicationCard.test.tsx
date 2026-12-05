@@ -305,9 +305,34 @@ describe("OpdsPublicationCard with download props", () => {
     );
 
     expect(screen.getByRole("button", { name: "Download Test Book as EPUB" })).not.toBeNull();
-    expect(
-      screen.getByRole("button", { name: "Selected format: EPUB, change format" }),
-    ).not.toBeNull();
+    expect(screen.getByText("Download EPUB")).not.toBeNull();
+    // Nothing to choose between, so no format menu.
+    expect(screen.queryByRole("button", { name: /format/ })).toBeNull();
+  });
+
+  it("names the chosen format on the menu when there are several", () => {
+    render(
+      <OpdsPublicationCard
+        publication={createMockPublication({
+          title: "Test Book",
+          links: [
+            { href: "https://example.com/book.epub", media_type: "application/epub+zip" },
+            { href: "https://example.com/book.pdf", media_type: "application/pdf" },
+          ],
+        })}
+        catalogUrl="https://example.com/opds"
+        onDownload={vi.fn()}
+      />,
+    );
+    expect(screen.getByText("Choose a format")).not.toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Select download format" }));
+    fireEvent.click(screen.getByRole("option", { name: "PDF" }));
+
+    expect(screen.getByRole("button", { name: /Selected format: PDF/ }).textContent).toContain(
+      "PDF",
+    );
+    expect(screen.getByRole("button", { name: "Download Test Book as PDF" })).not.toBeNull();
   });
 
   it("calls onDownload when download button clicked", async () => {
@@ -335,7 +360,7 @@ describe("OpdsPublicationCard with download props", () => {
     expect(onDownload).toHaveBeenCalled();
   });
 
-  it("shows downloading status during download", () => {
+  it("replaces the download controls with progress while downloading", () => {
     const onDownload = vi.fn();
 
     render(
@@ -350,11 +375,11 @@ describe("OpdsPublicationCard with download props", () => {
       />,
     );
 
-    const button = screen.getByRole("button", { name: "Downloading Test Book" });
-    expect(button.hasAttribute("disabled")).toBe(true);
+    expect(screen.getByRole("progressbar", { name: "Downloading Test Book" })).not.toBeNull();
+    expect(screen.queryByRole("button", { name: /^Download Test Book/ })).toBeNull();
   });
 
-  it("shows completed status with download path", () => {
+  it("shows a finished download as downloaded, without download controls", () => {
     const onDownload = vi.fn();
     render(
       <OpdsPublicationCard
@@ -369,8 +394,8 @@ describe("OpdsPublicationCard with download props", () => {
       />,
     );
 
-    expect(screen.getByText("Downloaded")).not.toBeNull();
-    expect(screen.getByText(/Test_Book\.epub/i)).not.toBeNull();
+    expect(screen.getByRole("status").textContent).toBe("Downloaded");
+    expect(screen.queryByRole("region", { name: "Download options" })).toBeNull();
   });
 
   it("shows failed status with error message", () => {

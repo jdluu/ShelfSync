@@ -78,7 +78,7 @@ describe("OpdsPublicationCard action buttons (Button primitive migration)", () =
 
     it("keeps its exact aria-label and label text", () => {
       expect(renderWithSelectedFormat().getAttribute("aria-label")).toBe("Download Dune as EPUB");
-      expect(screen.getByText("Download")).not.toBeNull();
+      expect(screen.getByText("Download EPUB")).not.toBeNull();
     });
   });
 

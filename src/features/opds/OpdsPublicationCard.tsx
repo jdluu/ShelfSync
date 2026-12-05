@@ -63,7 +63,6 @@ export const OpdsPublicationCard: React.FC<OpdsPublicationCardProps> = ({
   const {
     downloadStatus: status,
     downloadProgress: progress,
-    downloadLocalPath: localPath,
     downloadErrorMessage: errorMessage,
     primaryRecord,
     fallbackSuperseded,
@@ -95,6 +94,10 @@ export const OpdsPublicationCard: React.FC<OpdsPublicationCardProps> = ({
     downloadErrorMessage,
     libraryInfo,
   });
+
+  // A finished copy is announced by its library badge (or, until the library
+  // snapshot catches up, a one-word status); the download controls go away.
+  const isDownloaded = status === "completed" || primaryRecord?.section === "complete";
 
   return (
     <article
@@ -188,7 +191,13 @@ export const OpdsPublicationCard: React.FC<OpdsPublicationCardProps> = ({
           </ul>
         )}
 
-        {showDownloadSection && acquisitionFormats.length > 0 && (
+        {isDownloaded && !primaryRecord && (
+          <p className="text-xs text-success" role="status">
+            Downloaded
+          </p>
+        )}
+
+        {showDownloadSection && acquisitionFormats.length > 0 && !isDownloaded && (
           <section
             className="flex flex-col gap-2 mt-2"
             aria-label="Download options"
@@ -221,33 +230,18 @@ export const OpdsPublicationCard: React.FC<OpdsPublicationCardProps> = ({
                 </div>
               </div>
             )}
-            <PublicationFormatMenu
-              isOpen={showFormatMenu}
-              onOpenChange={setShowFormatMenu}
-              formats={acquisitionFormats}
-              selectedFormat={selectedFormat}
-              onSelectFormat={selectFormat}
-              disabled={status === "downloading"}
-              triggerText={
-                status === "downloading"
-                  ? "Downloading..."
-                  : localPath
-                    ? "Downloaded"
-                    : "Select Format"
-              }
-              triggerAriaLabel={
-                status === "downloading"
-                  ? `Downloading ${publication.title}${
-                      typeof progress === "number" ? ` ${progress}%` : ""
-                    }`
-                  : undefined
-              }
-            />
-
-            {localPath && status === "completed" && (
-              <p className="text-xs text-success" role="status">
-                Downloaded: {localPath.split("/").pop()}
-              </p>
+            {acquisitionFormats.length > 1 && status !== "downloading" && (
+              <PublicationFormatMenu
+                isOpen={showFormatMenu}
+                onOpenChange={setShowFormatMenu}
+                formats={acquisitionFormats}
+                selectedFormat={selectedFormat}
+                onSelectFormat={selectFormat}
+                disabled={false}
+                triggerText={
+                  selectedFormat ? getMediaTypeDisplayLabel(selectedFormat) : "Choose a format"
+                }
+              />
             )}
 
             {selectedFormat && (status === "idle" || status === "failed") && (
@@ -259,7 +253,9 @@ export const OpdsPublicationCard: React.FC<OpdsPublicationCardProps> = ({
                 aria-label={`Download ${publication.title} as ${getMediaTypeDisplayLabel(selectedFormat)}`}
               >
                 <DownloadIcon className="w-4 h-4 mr-1" aria-hidden="true" />
-                Download
+                {acquisitionFormats.length > 1
+                  ? "Download"
+                  : `Download ${getMediaTypeDisplayLabel(selectedFormat)}`}
               </Button>
             )}
           </section>
