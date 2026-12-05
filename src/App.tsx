@@ -3,10 +3,9 @@ import { lazy, Suspense, useEffect, useState } from "react";
 import { Header } from "@/components/layout/Header";
 import { BrandLogo } from "@/components/ui/BrandLogo";
 import { ErrorBoundary } from "@/components/ui/ErrorBoundary";
-import { StorageChoiceModal } from "@/components/ui/StorageChoiceModal";
 import { ToastContainer } from "@/components/ui/ToastContainer";
 import { useUpdater } from "@/hooks/useUpdater";
-import { useLibraryStore } from "@/store/libraryStore";
+import { useSettingsStore } from "@/store/settingsStore";
 
 const OpdsCatalogScreenContainer = lazy(() => import("@/features/opds/OpdsCatalogScreenContainer"));
 
@@ -33,7 +32,7 @@ function InitializingView() {
 }
 
 function AppContent() {
-  const loadSettings = useLibraryStore((state) => state.loadSettings);
+  const loadSettings = useSettingsStore((state) => state.loadSettings);
   const { checkForUpdates } = useUpdater();
 
   const [appLoading, setAppLoading] = useState(true);
@@ -62,13 +61,12 @@ function AppContent() {
 }
 
 function App() {
-  const eInkMode = useLibraryStore((state) => state.eInkMode);
+  const eInkMode = useSettingsStore((state) => state.eInkMode);
   return (
     <ErrorBoundary>
       <LazyMotion features={domAnimation}>
         <MotionConfig reducedMotion={eInkMode ? "always" : "user"}>
           <AppContent />
-          <StorageChoiceModal />
           <ToastContainer />
         </MotionConfig>
       </LazyMotion>

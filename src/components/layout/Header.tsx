@@ -6,11 +6,10 @@ import { SettingsSidebar } from "./SettingsSidebar";
 
 interface HeaderProps {
   title: string;
-  onChangeRole?: () => void;
   actions?: React.ReactNode;
 }
 
-export const Header: React.FC<HeaderProps> = ({ title, onChangeRole, actions }) => {
+export const Header: React.FC<HeaderProps> = ({ title, actions }) => {
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
 
   return (
@@ -33,16 +32,6 @@ export const Header: React.FC<HeaderProps> = ({ title, onChangeRole, actions }) 
         <div className="flex items-center gap-1 sm:gap-3">
           {actions}
 
-          {onChangeRole && (
-            <button
-              type="button"
-              onClick={onChangeRole}
-              className="btn btn-ghost btn-sm font-medium hover:bg-base-200 hidden xs:inline-flex"
-            >
-              Change Role
-            </button>
-          )}
-
           <button
             type="button"
             onClick={() => setIsSettingsOpen(true)}
@@ -54,11 +43,7 @@ export const Header: React.FC<HeaderProps> = ({ title, onChangeRole, actions }) 
         </div>
       </header>
 
-      <SettingsSidebar
-        isOpen={isSettingsOpen}
-        onClose={() => setIsSettingsOpen(false)}
-        onChangeRole={onChangeRole}
-      />
+      <SettingsSidebar isOpen={isSettingsOpen} onClose={() => setIsSettingsOpen(false)} />
     </>
   );
 };

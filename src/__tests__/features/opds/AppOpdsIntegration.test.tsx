@@ -1,14 +1,14 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "@/App";
-import { useLibraryStore } from "@/store/libraryStore";
+import { useSettingsStore } from "@/store/settingsStore";
 
 vi.mock("@/features/opds/OpdsCatalogScreenContainer", () => ({
   default: () => <div data-testid="mock-opds-container">Mocked OPDS Container</div>,
 }));
 
-vi.mock("@/store/libraryStore", () => ({
-  useLibraryStore: vi.fn(),
+vi.mock("@/store/settingsStore", () => ({
+  useSettingsStore: vi.fn(),
 }));
 
 vi.mock("@/hooks/useUpdater", () => ({
@@ -48,7 +48,7 @@ describe("OPDS app shell integration", () => {
       setEInkMode: vi.fn(),
       loadSettings: vi.fn().mockResolvedValue(undefined),
     };
-    (useLibraryStore as unknown as ReturnType<typeof vi.fn>).mockImplementation(
+    (useSettingsStore as unknown as ReturnType<typeof vi.fn>).mockImplementation(
       (selector?: (state: typeof libraryState) => unknown) =>
         (selector ? selector(libraryState) : libraryState) as unknown,
     );

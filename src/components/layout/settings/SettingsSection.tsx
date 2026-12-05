@@ -7,8 +7,8 @@ interface SettingsSectionProps {
 
 export const SettingsSection: React.FC<SettingsSectionProps> = ({ title, children }) => {
   return (
-    <section>
-      <h3 className="text-[10px] font-display font-bold text-base-content/50 uppercase tracking-widest mx-2 mb-3">
+    <section className="space-y-3">
+      <h3 className="mx-1 text-xs font-semibold uppercase tracking-wider text-base-content/70">
         {title}
       </h3>
       {children}
