@@ -726,3 +726,39 @@ fn table_exists(conn: &Connection, name: &str) -> bool {
     .unwrap()
     .is_some()
 }
+
+#[tokio::test]
+async fn public_catalogs_get_their_own_anonymous_account() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = crate::persist::LibraryStore::open(dir.path().join("client.db"))
+        .await
+        .unwrap();
+
+    let anonymous = store
+        .ensure_catalog_account(
+            "opds".into(),
+            "https://public.example/opds".into(),
+            "".into(),
+        )
+        .await
+        .expect("a public catalog has no username");
+    let again = store
+        .ensure_catalog_account(
+            "opds".into(),
+            "https://public.example/opds".into(),
+            "".into(),
+        )
+        .await
+        .unwrap();
+    let signed_in = store
+        .ensure_catalog_account(
+            "opds".into(),
+            "https://public.example/opds".into(),
+            "alice".into(),
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(anonymous.id, again.id);
+    assert_ne!(anonymous.id, signed_in.id);
+}
