@@ -61,7 +61,7 @@ fn release_cancellation_slot(publication_id: &str) -> Option<CancellationToken> 
 
 /// Cancels the active download for a publication. Returns false when no
 /// matching transfer is in flight.
-#[command]
+#[command(rename_all = "snake_case")]
 pub fn opds_cancel_download(publication_id: String) -> bool {
     cancel_download_by_publication_id(&publication_id)
 }
@@ -150,13 +150,13 @@ fn progress_event(
     }
 }
 
-#[command]
-pub async fn download_opds_publication(
+#[command(rename_all = "snake_case")]
+pub async fn download_opds_publication<R: tauri::Runtime>(
     catalog_url: String,
     username: String,
     password: String,
     publication: Publication,
-    app: AppHandle,
+    app: AppHandle<R>,
     state: tauri::State<'_, OfflineLibraryState>,
 ) -> Result<DownloadResult, AppError> {
     let store = state.store()?;

@@ -39,7 +39,7 @@ impl OfflineLibraryState {
 
 /// Returns the snapshot itself: the frontend reads `complete`, `failed`, and
 /// the other sections at the top level of the payload.
-#[command]
+#[command(rename_all = "snake_case")]
 pub async fn list_offline_library(
     state: tauri::State<'_, OfflineLibraryState>,
 ) -> Result<LibrarySnapshot, AppError> {
@@ -47,7 +47,7 @@ pub async fn list_offline_library(
     Ok(store.library_snapshot().await?)
 }
 
-#[command]
+#[command(rename_all = "snake_case")]
 pub async fn refresh_offline_library(
     state: tauri::State<'_, OfflineLibraryState>,
     catalog_url: String,
@@ -90,7 +90,7 @@ pub async fn refresh_offline_library(
     Ok(report)
 }
 
-#[command]
+#[command(rename_all = "snake_case")]
 pub async fn delete_offline_content(
     state: tauri::State<'_, OfflineLibraryState>,
     revision_id: i64,
@@ -104,7 +104,7 @@ pub async fn delete_offline_content(
         })
 }
 
-#[command]
+#[command(rename_all = "snake_case")]
 pub async fn check_download_space(
     state: tauri::State<'_, OfflineLibraryState>,
     required_bytes: u64,
