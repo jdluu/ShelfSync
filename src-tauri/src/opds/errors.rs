@@ -47,6 +47,9 @@ pub enum OpdsTransportError {
 
     #[error("Cross-origin acquisition URL: {0}")]
     CrossOriginAcquisitionUrl(String),
+
+    #[error("This catalog does not offer an OPDS search")]
+    SearchUnavailable,
 }
 
 #[derive(Debug, Error, Serialize)]

@@ -100,6 +100,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             crate::commands::opds::catalog::fetch_opds_catalog,
+            crate::commands::opds::catalog::resolve_opds_search,
             crate::commands::opds::download::download_opds_publication,
             crate::commands::opds::download::opds_cancel_download,
             crate::commands::offline::list_offline_library,
