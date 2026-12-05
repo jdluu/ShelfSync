@@ -520,6 +520,125 @@ fn library_snapshot_groups_records_by_state() {
 }
 
 #[test]
+fn library_snapshot_reports_the_latest_job_of_each_revision() {
+    let mut fixture = snapshot_fixture();
+    let revision = repo::create_file_revision(
+        &mut fixture.conn,
+        &RevisionInput {
+            acquisition_id: fixture.acquisition_id,
+            expected_length: None,
+            expected_hash: None,
+            hash_algorithm: None,
+            local_relative_path: None,
+        },
+    )
+    .unwrap();
+
+    // The first attempt fails; a retry of the same revision succeeds.
+    let failed = repo::create_download_job(&fixture.conn, revision.id).unwrap();
+    assert!(
+        repo::set_job_state(&fixture.conn, failed.id, JobState::Failed, Some("reset")).unwrap()
+    );
+    let retry = repo::create_download_job(&fixture.conn, revision.id).unwrap();
+    assert!(repo::set_job_state(&fixture.conn, retry.id, JobState::Running, None).unwrap());
+    repo::complete_download(
+        &mut fixture.conn,
+        revision.id,
+        "books/book-1.epub",
+        retry.id,
+    )
+    .unwrap();
+
+    let snapshot = repo::library_snapshot(&fixture.conn).unwrap();
+    assert!(
+        snapshot.failed.is_empty(),
+        "an earlier failed attempt is history"
+    );
+    assert_eq!(snapshot.complete.len(), 1);
+    assert_eq!(snapshot.complete[0].job_state, Some(JobState::Completed));
+    assert_eq!(snapshot.complete[0].job_error, None);
+}
+
+#[test]
+fn library_snapshot_lists_every_account_in_catalog_order() {
+    let mut conn = migrated_conn();
+    let mut expected = Vec::new();
+    for host in ["https://a.example.com", "https://b.example.com"] {
+        let account = repo::ensure_catalog_account(&conn, "opds", host, "").unwrap();
+        for book in ["one", "two", "three"] {
+            let publication =
+                repo::upsert_publication(&mut conn, &publication_input(account.id, book, book))
+                    .unwrap()
+                    .publication;
+            let acquisition = repo::upsert_acquisition(
+                &mut conn,
+                &AcquisitionInput {
+                    publication_id: publication.id,
+                    media_type: "application/epub+zip".to_string(),
+                    canonical_url: format!("{host}/{book}.epub"),
+                },
+            )
+            .unwrap()
+            .acquisition;
+            let revision = repo::create_file_revision(
+                &mut conn,
+                &RevisionInput {
+                    acquisition_id: acquisition.id,
+                    expected_length: Some(10),
+                    expected_hash: None,
+                    hash_algorithm: None,
+                    local_relative_path: None,
+                },
+            )
+            .unwrap();
+            let job = repo::create_download_job(&conn, revision.id).unwrap();
+            assert!(repo::set_job_state(&conn, job.id, JobState::Running, None).unwrap());
+            repo::complete_download(&mut conn, revision.id, &format!("{book}.epub"), job.id)
+                .unwrap();
+            expected.push((account.id, publication.id, format!("{host}/{book}.epub")));
+        }
+    }
+
+    let snapshot = repo::library_snapshot(&conn).unwrap();
+    let listed: Vec<_> = snapshot
+        .complete
+        .iter()
+        .map(|r| (r.account_id, r.publication_id, r.canonical_url.clone()))
+        .collect();
+    assert_eq!(listed, expected);
+    assert!(snapshot
+        .complete
+        .iter()
+        .all(|r| r.expected_length == Some(10)));
+}
+
+#[test]
+fn version_1_databases_gain_the_download_job_revision_index() {
+    let mut conn = migrated_conn();
+    conn.execute_batch("DROP INDEX idx_download_job_revision; PRAGMA user_version = 1;")
+        .unwrap();
+
+    schema::run_migrations(&mut conn).unwrap();
+
+    let version: i32 = conn
+        .query_row("PRAGMA user_version", [], |row| row.get(0))
+        .unwrap();
+    assert_eq!(version, CURRENT_SCHEMA_VERSION);
+    let plan: Vec<String> = conn
+        .prepare("EXPLAIN QUERY PLAN SELECT id FROM download_job WHERE revision_id = 1")
+        .unwrap()
+        .query_map([], |row| row.get::<_, String>(3))
+        .unwrap()
+        .map(Result::unwrap)
+        .collect();
+    assert!(
+        plan.iter()
+            .any(|step| step.contains("idx_download_job_revision")),
+        "job lookups by revision should use the index, got {plan:?}"
+    );
+}
+
+#[test]
 fn server_removal_marks_records_unavailable_without_touching_local_paths() {
     let mut fixture = snapshot_fixture();
     let job = completed_download(&mut fixture, "books/book-1.epub");

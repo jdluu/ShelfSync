@@ -1,6 +1,6 @@
 use rusqlite::{params, Connection, OptionalExtension};
 
-pub const CURRENT_SCHEMA_VERSION: i32 = 1;
+pub const CURRENT_SCHEMA_VERSION: i32 = 2;
 
 const SCHEMA_V1_SQL: &str = r#"
 CREATE TABLE IF NOT EXISTS catalog_account (
@@ -68,6 +68,12 @@ CREATE TABLE IF NOT EXISTS persist_meta (
 );
 "#;
 
+/// v2: download jobs are looked up by revision (latest job, cascade deletes);
+/// without this index each lookup scanned the whole table.
+const SCHEMA_V2_SQL: &str = r#"
+CREATE INDEX IF NOT EXISTS idx_download_job_revision ON download_job (revision_id);
+"#;
+
 const LEGACY_BOOKS_PRESENT: &str = "legacy.books.present";
 const LEGACY_BOOKS_ROWS: &str = "legacy.books.rows";
 const LEGACY_BOOKS_STATUS: &str = "legacy.books.status";
@@ -131,6 +137,11 @@ pub fn run_migrations(conn: &mut Connection) -> Result<(), super::PersistError> 
     if version < 1 {
         tx.execute_batch(SCHEMA_V1_SQL)?;
         note_legacy_books(&tx, now)?;
+    }
+    if version < 2 {
+        tx.execute_batch(SCHEMA_V2_SQL)?;
+    }
+    if version < CURRENT_SCHEMA_VERSION {
         tx.execute_batch(&format!("PRAGMA user_version = {CURRENT_SCHEMA_VERSION};"))?;
     }
     tx.commit()?;
