@@ -5,7 +5,14 @@ import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { SkeletonCard } from "@/components/ui/Skeleton";
 import type { CategorizedLibraryRecord, PublicationLibraryInfo } from "@/types/offline";
-import type { Catalog, DownloadStatus, MediaType, NavigationLink, Publication } from "@/types/opds";
+import type {
+  Catalog,
+  DownloadStatus,
+  MediaType,
+  NavigationLink,
+  Pagination,
+  Publication,
+} from "@/types/opds";
 import { diagnoseOpdsError } from "@/utils/notifyOpdsError";
 import { OpdsPublicationCard } from "./OpdsPublicationCard";
 
@@ -41,6 +48,21 @@ interface OpdsCatalogViewProps {
   onViewDetails?: (publication: Publication) => void;
 }
 
+/**
+ * Number of pages, when it can be known. OPDS `totalResults` counts entries,
+ * not pages. A page with no `next` link is the last one.
+ */
+export function catalogPageCount(
+  pagination: Pagination | null | undefined,
+  page: number,
+): number | null {
+  if (!pagination) return null;
+  if (!pagination.next) return page;
+  const { total, size } = pagination;
+  if (!total || !size || size <= 0) return null;
+  return Math.max(page + 1, Math.ceil(total / size));
+}
+
 export const OpdsCatalogView: React.FC<OpdsCatalogViewProps> = ({
   catalog,
   loading,
@@ -71,6 +93,7 @@ export const OpdsCatalogView: React.FC<OpdsCatalogViewProps> = ({
   }, []);
 
   const hasDownloadProps = downloadConfig && onDownload;
+  const pageCount = catalogPageCount(catalog?.pagination, page);
 
   if (isLoading) {
     return (
@@ -212,7 +235,7 @@ export const OpdsCatalogView: React.FC<OpdsCatalogViewProps> = ({
           </Button>
           <span className="badge badge-sm badge-ghost" aria-live="polite">
             Page {page}
-            {catalog.pagination.total ? ` of ${Math.ceil(catalog.pagination.total)}` : ""}
+            {pageCount ? ` of ${pageCount}` : ""}
           </span>
           <Button
             variant="outline"
