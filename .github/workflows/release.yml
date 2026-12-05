@@ -118,14 +118,13 @@ jobs:
         with:
           ref: ${{ needs.validate.outputs.tag }}
 
+      # Version comes from packageManager in package.json.
       - uses: pnpm/action-setup@v4
-        with:
-          version: 10.2.0
 
       - name: setup node
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: 'pnpm'
 
       - name: install Rust stable (Ubuntu)
@@ -181,14 +180,13 @@ jobs:
         with:
           ref: ${{ needs.validate.outputs.tag }}
 
+      # Version comes from packageManager in package.json.
       - uses: pnpm/action-setup@v4
-        with:
-          version: 10.2.0
 
       - name: setup node
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: 'pnpm'
 
       - name: Setup Java

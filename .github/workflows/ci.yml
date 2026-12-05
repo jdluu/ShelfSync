@@ -13,15 +13,15 @@ concurrency:
 jobs:
   frontend:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+      # Version comes from packageManager in package.json.
       - uses: pnpm/action-setup@v4
-        with:
-          version: 10.2.0
       - name: setup node
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: 'pnpm'
       - name: install dependencies
         run: pnpm install --frozen-lockfile
@@ -37,6 +37,8 @@ jobs:
 
   rust:
     runs-on: ubuntu-latest
+    # A hung test should fail the check, not hold the runner for six hours.
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - name: install Rust stable
@@ -55,25 +57,3 @@ jobs:
         run: cargo clippy --manifest-path src-tauri/Cargo.toml --locked -- -D warnings
       - name: test (locked)
         run: cargo test --locked --manifest-path src-tauri/Cargo.toml
-
-  frontend-compile:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-        with:
-          version: 10.2.0
-      - name: setup node
-        uses: actions/setup-node@v4
-        with:
-          node-version: 20
-          cache: 'pnpm'
-      - name: install dependencies
-        run: pnpm install --frozen-lockfile
-      - name: typecheck frontend
-        run: npx tsc -b
-      # Compile-only validation: typecheck and bundle the frontend without
-      # exercising runtime behavior. A full tauri build needs the full
-      # GTK/webkit stack, so the webview bundle serves as the compile gate.
-      - name: build frontend bundle
-        run: pnpm vite build
