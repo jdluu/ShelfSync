@@ -93,6 +93,12 @@ describe("OpdsPublicationCard action buttons (Button primitive migration)", () =
         />,
       );
 
+    it("keeps a short visible label and names the book for screen readers", () => {
+      renderDelete();
+      const button = screen.getByRole("button", { name: "Delete local copy of Dune" });
+      expect(button.textContent?.trim()).toBe("Delete");
+    });
+
     it("renders with the ghost variant and sm size classes", () => {
       renderDelete();
       const button = screen.getByRole("button", { name: "Delete local copy of Dune" });
