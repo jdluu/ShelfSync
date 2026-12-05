@@ -34,11 +34,17 @@ body,
 body {
   min-height: 100dvh;
   font-family: var(--font-ui);
-  transition:
-    background-color 0.3s ease,
-    color 0.3s ease;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+/* Theme changes fade, unless the user asked for less motion. */
+@media (prefers-reduced-motion: no-preference) {
+  body {
+    transition:
+      background-color 0.3s ease,
+      color 0.3s ease;
+  }
 }
 
 /*
@@ -65,8 +71,8 @@ body {
   *,
   *::before,
   *::after {
-    transition-duration: 0s !important;
-    animation-duration: 0s !important;
+    transition-duration: 0s;
+    animation-duration: 0s;
   }
 }
 
