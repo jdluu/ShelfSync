@@ -45,8 +45,8 @@ snapshotted btrfs subvolume: a snapshot taken while `target/` exists keeps every
 
 ### Always do
 - Land work as a `feat|fix|perf|refactor|test|chore|docs/...` branch -> PR -> CI green -> squash
-  auto-merge -> branch deleted. `main` is protected by a ruleset (PR required, `frontend`, `rust`
-  and `frontend-compile` checks required); never push to it directly.
+  auto-merge -> branch deleted. `main` is protected by a ruleset (PR required, `frontend` and `rust`
+  checks required); never push to it directly.
 - Keep each PR to one concern and each commit atomic, with a conventional message.
 - Add tests for new logic: `src/__tests__/` (mirroring `src/` paths) and a `#[cfg(test)]` mod
   beside Rust code. Tests assert observable behavior, not implementation details.
