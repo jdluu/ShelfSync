@@ -1,5 +1,5 @@
 use serde::{Deserialize, Serialize};
-use tauri::command;
+use tauri::{command, AppHandle, Runtime};
 use tauri_plugin_store::StoreExt;
 use uuid::Uuid;
 
@@ -19,7 +19,9 @@ struct CatalogStoreData {
 
 /// List all saved OPDS catalog metadata (credentials excluded).
 #[command(rename_all = "snake_case")]
-pub fn opds_list_saved_catalogs(app: tauri::AppHandle) -> Result<Vec<SavedCatalog>, String> {
+pub fn opds_list_saved_catalogs<R: Runtime>(
+    app: AppHandle<R>,
+) -> Result<Vec<SavedCatalog>, String> {
     match app.store("shelfsync_settings.json") {
         Ok(store) => {
             let data = store
@@ -34,8 +36,8 @@ pub fn opds_list_saved_catalogs(app: tauri::AppHandle) -> Result<Vec<SavedCatalo
 
 /// Save a catalog to the persistent store. Returns the full record.
 #[command(rename_all = "snake_case")]
-pub fn opds_save_catalog(
-    app: tauri::AppHandle,
+pub fn opds_save_catalog<R: Runtime>(
+    app: AppHandle<R>,
     name: String,
     url: String,
     username: String,
@@ -53,7 +55,7 @@ pub fn opds_save_catalog(
 
 /// Delete a catalog by id.
 #[command(rename_all = "snake_case")]
-pub fn opds_delete_catalog(app: tauri::AppHandle, id: String) -> Result<bool, String> {
+pub fn opds_delete_catalog<R: Runtime>(app: AppHandle<R>, id: String) -> Result<bool, String> {
     let store = app
         .store("shelfsync_settings.json")
         .map_err(|e| format!("Failed to open store: {}", e))?;
@@ -72,7 +74,7 @@ pub fn opds_delete_catalog(app: tauri::AppHandle, id: String) -> Result<bool, St
     Ok(removed)
 }
 
-fn persist_catalog(app: &tauri::AppHandle, catalog: SavedCatalog) -> Result<(), String> {
+fn persist_catalog<R: Runtime>(app: &AppHandle<R>, catalog: SavedCatalog) -> Result<(), String> {
     let store = app
         .store("shelfsync_settings.json")
         .map_err(|e| format!("Failed to open store: {}", e))?;

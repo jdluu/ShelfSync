@@ -47,5 +47,31 @@
   },
   "check_download_space": {
     "required_bytes": 1
+  },
+  "list_offline_library": {},
+  "opds_save_credential": {
+    "provider": "opds",
+    "origin": "https://example.com",
+    "username": "reader",
+    "password": ""
+  },
+  "opds_load_credential": {
+    "provider": "opds",
+    "origin": "https://example.com",
+    "username": "reader"
+  },
+  "opds_delete_credential": {
+    "provider": "opds",
+    "origin": "https://example.com",
+    "username": "reader"
+  },
+  "opds_list_saved_catalogs": {},
+  "opds_save_catalog": {
+    "name": "Example",
+    "url": "https://example.com/opds",
+    "username": "reader"
+  },
+  "opds_delete_catalog": {
+    "id": "not-a-saved-catalog"
   }
 }
