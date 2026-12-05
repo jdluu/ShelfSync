@@ -11,6 +11,9 @@ use super::model::{
 };
 use super::{repo, schema};
 
+/// Longest a caller waits for a free pooled connection.
+const POOL_WAIT_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(30);
+
 pub struct LibraryStore {
     pool: deadpool_sqlite::Pool,
     migrate_lock: AsyncMutex<()>,
@@ -30,6 +33,8 @@ impl LibraryStore {
             // `ConfigError` is `Infallible`; matching on it keeps this compile-checked
             // if deadpool ever makes building the config fallible.
             .unwrap_or_else(|never| match never {})
+            // Fail instead of waiting forever if every connection is checked out.
+            .wait_timeout(Some(POOL_WAIT_TIMEOUT))
             .post_create(deadpool_sqlite::Hook::async_fn(|conn, _| {
                 Box::pin(async move {
                     conn.interact(|c| schema::ensure_runtime_pragmas(c))
