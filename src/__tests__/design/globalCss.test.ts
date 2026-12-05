@@ -4,9 +4,9 @@ import { describe, expect, it } from "vitest";
 
 const css = readFileSync(resolve(process.cwd(), "src/App.css"), "utf8");
 
-/** Top-level rules (outside any at-rule) whose selector list includes `*`. */
-function topLevelUniversalRules(source: string): string[] {
-  const rules: string[] = [];
+/** Rules outside any at-rule, with their selector and declarations. */
+function topLevelRules(source: string): { selector: string; body: string }[] {
+  const rules: { selector: string; body: string }[] = [];
   let depth = 0;
   let selector = "";
   let body = "";
@@ -19,9 +19,8 @@ function topLevelUniversalRules(source: string): string[] {
     if (char === "}") {
       depth -= 1;
       if (depth === 0) {
-        if (/(^|,)\s*\*(\s|,|$|::)/.test(selector.trim()) && !selector.trim().startsWith("@")) {
-          rules.push(body);
-        }
+        const trimmed = selector.trim();
+        if (!trimmed.startsWith("@")) rules.push({ selector: trimmed, body });
         selector = "";
       }
       continue;
@@ -30,6 +29,13 @@ function topLevelUniversalRules(source: string): string[] {
     else if (depth === 1) body += char;
   }
   return rules;
+}
+
+/** Top-level rules (outside any at-rule) whose selector list includes `*`. */
+function topLevelUniversalRules(source: string): string[] {
+  return topLevelRules(source)
+    .filter(({ selector }) => /(^|,)\s*\*(\s|,|$|::)/.test(selector))
+    .map(({ body }) => body);
 }
 
 describe("global CSS", () => {
@@ -42,5 +48,17 @@ describe("global CSS", () => {
 
   it("still honours reduced motion", () => {
     expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\)/);
+  });
+
+  it("does not need !important, because no top-level rule sets its own motion", () => {
+    // The reduced-motion `*` rule is unlayered, so it outranks Tailwind's
+    // layered utilities. An unlayered element rule with a transition (e.g.
+    // `body { transition }`) would outrank `*` and keep animating.
+    expect(css).not.toMatch(/!important/);
+    const unconditionalMotion = topLevelRules(css).filter(
+      ({ selector, body }) =>
+        !selector.includes("*") && /(^|;|\s)(transition|animation)\s*:/.test(body),
+    );
+    expect(unconditionalMotion).toEqual([]);
   });
 });
