@@ -4,16 +4,14 @@ import type { SavedCatalog } from "@/services/savedCatalogs";
 import { isValidOpdsCatalogUrl } from "@/utils/url";
 import type { OpdsConnectPayload } from "./OpdsCatalogScreen";
 
-const DEFAULT_CONTENT_ROOT = "ShelfSync";
-
 export interface UseCatalogConnectionParams {
   /** Called after disconnect so consumers can clear per-feature caches (e.g. downloads). */
   onDisconnect?: () => void;
 }
 
 /**
- * Catalog connection state: credentials, connection flag, pagination, and
- * content root, plus the connect/disconnect/page handlers that govern them.
+ * Catalog connection state: credentials, connection flag, and pagination,
+ * plus the connect/disconnect/page handlers that govern them.
  *
  * Credentials are optional. When a username is given, the password is handed
  * to the platform credential store so a saved catalog can reconnect without
@@ -25,7 +23,6 @@ export function useCatalogConnection({ onDisconnect }: UseCatalogConnectionParam
   const [password, setPassword] = useState("");
   const [connected, setConnected] = useState(false);
   const [page, setPage] = useState(1);
-  const [contentRoot, setContentRoot] = useState(DEFAULT_CONTENT_ROOT);
   const [credentialNotice, setCredentialNotice] = useState<string | null>(null);
 
   const connect = useCallback((payload: OpdsConnectPayload) => {
@@ -91,8 +88,6 @@ export function useCatalogConnection({ onDisconnect }: UseCatalogConnectionParam
     setPassword,
     connected,
     page,
-    contentRoot,
-    setContentRoot,
     credentialNotice,
     connect,
     disconnect,

@@ -58,7 +58,6 @@ describe("PublicationDetailModal", () => {
         publication={makePublication()}
         onClose={() => {}}
         catalogUrl="http://localhost:6061/api/v1/opds"
-        contentRoot="ShelfSync"
         onDownload={onDownload}
       />,
     );

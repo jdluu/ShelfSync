@@ -50,8 +50,6 @@ describe("OPDS connect form labels", () => {
         error={null}
         page={1}
         onPageChange={vi.fn()}
-        contentRoot="/downloads/opds"
-        onContentRootChange={vi.fn()}
         {...overrides}
       />,
     );
@@ -108,7 +106,6 @@ describe("OPDS catalog change announcements", () => {
     loading: false,
     error: null,
     onPageChange: vi.fn(),
-    contentRoot: "/downloads/opds",
     onContentRootChange: vi.fn(),
   };
 
@@ -160,7 +157,6 @@ describe("publication card download aria-labels", () => {
   const baseCardProps = {
     publication: makePublication(),
     catalogUrl: "https://example.com/opds",
-    contentRoot: "/content",
     onDownload: vi.fn(),
   };
 

@@ -54,7 +54,6 @@ describe("OpdsPublicationCard action buttons (Button primitive migration)", () =
         <OpdsPublicationCard
           publication={createMockPublication()}
           catalogUrl="https://example.com/opds"
-          contentRoot="/content"
           onDownload={vi.fn()}
           {...props}
         />,
@@ -127,7 +126,6 @@ describe("OpdsPublicationCard action buttons (Button primitive migration)", () =
         <OpdsPublicationCard
           publication={createMockPublication()}
           catalogUrl="https://example.com/opds"
-          contentRoot="/content"
           onDownload={vi.fn()}
           libraryInfo={libraryInfo({
             ...baseRecord,

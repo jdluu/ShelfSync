@@ -36,8 +36,6 @@ interface OpdsCatalogScreenProps {
   error: string | null;
   page: number;
   onPageChange: (page: number) => void;
-  contentRoot: string;
-  onContentRootChange: (contentRoot: string) => void;
   downloadStatuses?: Record<string, DownloadStatus>;
   downloadErrors?: Record<string, string | null>;
   downloadLocalPaths?: Record<string, string | null>;
@@ -47,7 +45,6 @@ interface OpdsCatalogScreenProps {
       catalogUrl: string;
       transientUsername?: string;
       transientPassword?: string;
-      contentRoot: string;
     },
     publication: Publication,
     format: MediaType,
@@ -79,8 +76,6 @@ export const OpdsCatalogScreen: React.FC<OpdsCatalogScreenProps> = ({
   error,
   page,
   onPageChange,
-  contentRoot,
-  onContentRootChange,
   downloadStatuses = {},
   downloadErrors = {},
   downloadLocalPaths = {},
@@ -281,28 +276,6 @@ export const OpdsCatalogScreen: React.FC<OpdsCatalogScreenProps> = ({
               <span className="font-mono break-all">{url}</span>
             </p>
             <div className="flex items-center gap-2">
-              <details
-                className="collapse collapse-arrow rounded-lg bg-base-100 border border-base-content/10"
-                data-testid="opds-advanced-options"
-              >
-                <summary className="collapse-title min-h-0 py-2 text-sm font-medium">
-                  Advanced options
-                </summary>
-                <div className="collapse-content">
-                  <label className="form-control w-full" htmlFor="opds-content-root">
-                    <span className="label-text mb-1 font-medium">Content root</span>
-                    <input
-                      id="opds-content-root"
-                      type="text"
-                      autoComplete="off"
-                      value={contentRoot}
-                      onChange={(e) => onContentRootChange(e.target.value)}
-                      placeholder="/downloads/opds"
-                      className="input input-bordered input-sm w-full"
-                    />
-                  </label>
-                </div>
-              </details>
               {onRefreshLibrary && (
                 <Button
                   variant="outline"
@@ -349,7 +322,6 @@ export const OpdsCatalogScreen: React.FC<OpdsCatalogScreenProps> = ({
                 catalogUrl: url.trim(),
                 transientUsername: username,
                 transientPassword: password,
-                contentRoot,
               }}
               onDownload={onDownload}
               onCancelDownload={onCancelDownload}

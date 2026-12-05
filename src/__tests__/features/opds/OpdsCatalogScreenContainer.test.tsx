@@ -128,9 +128,6 @@ describe("OpdsCatalogScreenContainer", () => {
         page: 1,
       });
 
-      const contentRootInput = screen.getByLabelText("Content root") as HTMLInputElement;
-      expect(contentRootInput.value).toBe("ShelfSync");
-
       await waitFor(() => {
         expect(screen.queryByText("Dune")).not.toBeNull();
       });
@@ -245,10 +242,6 @@ describe("OpdsCatalogScreenContainer", () => {
         mediaType: "application/epub+zip",
       });
 
-      fireEvent.change(screen.getByLabelText("Content root"), {
-        target: { value: "/custom-root" },
-      });
-
       await startEpubDownload();
 
       await waitFor(() => {
@@ -259,7 +252,6 @@ describe("OpdsCatalogScreenContainer", () => {
           catalogUrl: CATALOG_URL,
           transientUsername: "alice",
           transientPassword: "secret",
-          contentRoot: "/custom-root",
         },
         publication,
         "application/epub+zip",

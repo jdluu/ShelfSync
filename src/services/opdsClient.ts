@@ -77,7 +77,6 @@ export const opdsClient = {
         providers: publication.providers,
         representative: publication.representative,
       },
-      content_root: config.contentRoot,
     }).then((result) => ({
       localPath: result.local_path,
       mediaType: result.media_type as MediaType,

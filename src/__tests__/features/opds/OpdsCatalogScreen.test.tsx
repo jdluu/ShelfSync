@@ -49,8 +49,6 @@ describe("OpdsCatalogScreen connect form", () => {
         error={null}
         page={1}
         onPageChange={vi.fn()}
-        contentRoot="/downloads"
-        onContentRootChange={vi.fn()}
       />,
     );
 
@@ -82,8 +80,6 @@ describe("OpdsCatalogScreen connect form", () => {
         error={null}
         page={1}
         onPageChange={vi.fn()}
-        contentRoot="/downloads"
-        onContentRootChange={vi.fn()}
       />,
     );
 
@@ -110,8 +106,6 @@ describe("OpdsCatalogScreen connect form", () => {
         error={null}
         page={1}
         onPageChange={vi.fn()}
-        contentRoot="/downloads"
-        onContentRootChange={vi.fn()}
       />,
     );
 
@@ -139,8 +133,6 @@ describe("OpdsCatalogScreen connect form", () => {
         error={null}
         page={1}
         onPageChange={vi.fn()}
-        contentRoot="/downloads"
-        onContentRootChange={vi.fn()}
       />,
     );
 
@@ -172,8 +164,6 @@ describe("OpdsCatalogScreen connect form", () => {
         error={null}
         page={1}
         onPageChange={vi.fn()}
-        contentRoot="/downloads"
-        onContentRootChange={vi.fn()}
       />,
     );
 
@@ -192,7 +182,6 @@ interface HarnessState {
   url: string;
   username: string;
   password: string;
-  contentRoot: string;
   connected: boolean;
 }
 
@@ -200,7 +189,6 @@ function Harness({ initial, catalog }: { initial?: Partial<HarnessState>; catalo
   const [url, setUrl] = useState(initial?.url ?? "");
   const [username, setUsername] = useState(initial?.username ?? "");
   const [password, setPassword] = useState(initial?.password ?? "");
-  const [contentRoot, setContentRoot] = useState(initial?.contentRoot ?? "/downloads/opds");
   const [connected, setConnected] = useState(initial?.connected ?? false);
   const [lastPayload, setLastPayload] = useState<OpdsConnectPayload | null>(null);
 
@@ -225,8 +213,6 @@ function Harness({ initial, catalog }: { initial?: Partial<HarnessState>; catalo
         error={null}
         page={1}
         onPageChange={vi.fn()}
-        contentRoot={contentRoot}
-        onContentRootChange={setContentRoot}
       />
     </div>
   );
@@ -250,8 +236,6 @@ describe("OpdsCatalogScreen connection lifecycle", () => {
         error={null}
         page={1}
         onPageChange={vi.fn()}
-        contentRoot="/downloads/opds"
-        onContentRootChange={vi.fn()}
       />,
     );
 
@@ -274,8 +258,6 @@ describe("OpdsCatalogScreen connection lifecycle", () => {
         error={null}
         page={1}
         onPageChange={vi.fn()}
-        contentRoot="/downloads/opds"
-        onContentRootChange={vi.fn()}
       />,
     );
 
@@ -301,8 +283,6 @@ describe("OpdsCatalogScreen connection lifecycle", () => {
         error={null}
         page={1}
         onPageChange={vi.fn()}
-        contentRoot="/downloads/opds"
-        onContentRootChange={vi.fn()}
         downloadStatuses={{ "pub-1": "downloading" }}
         downloadErrors={{ "pub-1": null }}
         downloadLocalPaths={{ "pub-1": null }}
@@ -320,7 +300,6 @@ describe("OpdsCatalogScreen connection lifecycle", () => {
     expect(downloadConfig.catalogUrl).toBe("https://example.com/opds");
     expect(downloadConfig.transientUsername).toBe("alice");
     expect(downloadConfig.transientPassword).toBe("secret");
-    expect(downloadConfig.contentRoot).toBe("/downloads/opds");
     expect(capturedViewProps.current?.downloadStatuses).toEqual({ "pub-1": "downloading" });
 
     capturedViewProps.current = null;
@@ -347,8 +326,6 @@ describe("OpdsCatalogScreen connection lifecycle", () => {
         error={null}
         page={1}
         onPageChange={vi.fn()}
-        contentRoot="/downloads/opds"
-        onContentRootChange={vi.fn()}
         downloadStatuses={{ "pub-1": "downloading" }}
         downloadProgress={{ "pub-1": 63 }}
       />
@@ -383,95 +360,6 @@ describe("OpdsCatalogScreen connection lifecycle", () => {
     expect(usernameAfter.value).toBe("");
     expect(passwordAfter.value).toBe("");
     expect(urlInput.value).toBe("https://example.com/opds");
-  });
-});
-
-describe("OpdsCatalogScreen content root input", () => {
-  interface ContentRootHarnessProps {
-    contentRoot?: string;
-    onContentRootChange: (value: string) => void;
-  }
-
-  function renderConnectedScreen({
-    contentRoot = "/downloads/opds",
-    onContentRootChange,
-  }: ContentRootHarnessProps) {
-    return render(
-      <OpdsCatalogScreen
-        url="https://example.com/opds"
-        onUrlChange={vi.fn()}
-        username=""
-        onUsernameChange={vi.fn()}
-        password=""
-        onPasswordChange={vi.fn()}
-        connected={true}
-        onConnect={vi.fn()}
-        onDisconnect={vi.fn()}
-        loading={false}
-        error={null}
-        page={1}
-        onPageChange={vi.fn()}
-        contentRoot={contentRoot}
-        onContentRootChange={onContentRootChange}
-      />,
-    );
-  }
-
-  it("moves the content root input into a collapsed Advanced options disclosure", () => {
-    renderConnectedScreen({ onContentRootChange: vi.fn() });
-
-    const summary = screen.getByText("Advanced options");
-    const details = summary.closest("details");
-    expect(details).not.toBeNull();
-    expect(details?.open).toBe(false);
-
-    const contentRootInput = screen.getByLabelText("Content root") as HTMLInputElement;
-    expect(details?.contains(contentRootInput)).toBe(true);
-  });
-
-  it("expands the Advanced options disclosure when the summary is clicked", () => {
-    renderConnectedScreen({ onContentRootChange: vi.fn() });
-
-    const details = screen.getByText("Advanced options").closest("details");
-    expect(details?.open).toBe(false);
-
-    fireEvent.click(screen.getByText("Advanced options"));
-    expect(details?.open).toBe(true);
-  });
-
-  it("updates the content root through its change handler", () => {
-    const onContentRootChange = vi.fn();
-    const { rerender } = renderConnectedScreen({ onContentRootChange });
-
-    const contentRootInput = screen.getByLabelText("Content root") as HTMLInputElement;
-    expect(contentRootInput.value).toBe("/downloads/opds");
-
-    fireEvent.change(contentRootInput, { target: { value: "/library/books" } });
-
-    expect(onContentRootChange).toHaveBeenCalledWith("/library/books");
-
-    rerender(
-      <OpdsCatalogScreen
-        url="https://example.com/opds"
-        onUrlChange={vi.fn()}
-        username=""
-        onUsernameChange={vi.fn()}
-        password=""
-        onPasswordChange={vi.fn()}
-        connected={true}
-        onConnect={vi.fn()}
-        onDisconnect={vi.fn()}
-        loading={false}
-        error={null}
-        page={1}
-        onPageChange={vi.fn()}
-        contentRoot="/library/books"
-        onContentRootChange={onContentRootChange}
-      />,
-    );
-    expect((screen.getByLabelText("Content root") as HTMLInputElement).value).toBe(
-      "/library/books",
-    );
   });
 });
 
@@ -532,8 +420,6 @@ describe("OpdsCatalogScreen credential prompt", () => {
         error={null}
         page={1}
         onPageChange={vi.fn()}
-        contentRoot="/downloads/opds"
-        onContentRootChange={vi.fn()}
         credentialNotice="Enter the password for alice to connect."
       />,
     );

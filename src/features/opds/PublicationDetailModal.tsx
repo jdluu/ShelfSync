@@ -18,13 +18,11 @@ interface PublicationDetailModalProps {
   catalogUrl?: string;
   transientUsername?: string;
   transientPassword?: string;
-  contentRoot?: string;
   onDownload?: (
     config: {
       catalogUrl: string;
       transientUsername?: string;
       transientPassword?: string;
-      contentRoot: string;
     },
     publication: Publication,
     format: MediaType,
@@ -53,7 +51,6 @@ export const PublicationDetailModal: React.FC<PublicationDetailModalProps> = ({
   catalogUrl,
   transientUsername,
   transientPassword,
-  contentRoot,
   onDownload,
   onCancelDownload,
   downloadStatus,
@@ -107,7 +104,6 @@ export const PublicationDetailModal: React.FC<PublicationDetailModalProps> = ({
         catalogUrl,
         transientUsername,
         transientPassword,
-        contentRoot: contentRoot ?? "",
       },
       publication,
       format as MediaType,

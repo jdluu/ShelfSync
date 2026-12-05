@@ -10,7 +10,6 @@ const config: DownloadConfig = {
   catalogUrl: "https://example.com/opds",
   transientUsername: "alice",
   transientPassword: "secret",
-  contentRoot: "/library",
 };
 
 const EPUB = "application/epub+zip";

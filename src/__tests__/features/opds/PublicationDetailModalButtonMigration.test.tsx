@@ -77,7 +77,6 @@ const renderWithDownload = (props: Partial<Parameters<typeof PublicationDetailMo
       publication={makePublication()}
       onClose={() => {}}
       catalogUrl="http://localhost:6061/api/v1/opds"
-      contentRoot="ShelfSync"
       onDownload={vi.fn()}
       {...props}
     />,
