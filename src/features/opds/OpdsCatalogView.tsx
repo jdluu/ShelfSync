@@ -16,6 +16,9 @@ import type {
 import { diagnoseOpdsError } from "@/utils/notifyOpdsError";
 import { OpdsPublicationCard } from "./OpdsPublicationCard";
 
+/** DESIGN.md: covers at least 140px wide, 24px gutters. */
+const PUBLICATION_GRID = "grid gap-6 grid-cols-[repeat(auto-fill,minmax(140px,1fr))]";
+
 interface OpdsCatalogViewProps {
   catalog: Catalog | undefined;
   loading: boolean;
@@ -101,7 +104,7 @@ export const OpdsCatalogView: React.FC<OpdsCatalogViewProps> = ({
         <h2 className="text-2xl font-bold" aria-live="polite">
           Loading catalog...
         </h2>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className={PUBLICATION_GRID}>
           {loadingKeys.map((key) => (
             <SkeletonCard key={key} />
           ))}
@@ -182,7 +185,7 @@ export const OpdsCatalogView: React.FC<OpdsCatalogViewProps> = ({
             description="This catalog has no publications available on this page."
           />
         ) : (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className={PUBLICATION_GRID}>
             {catalog.publications.map((publication) => {
               const pubDownloadStatus = downloadStatuses[publication.id] ?? "idle";
               const pubDownloadError = downloadErrors[publication.id] ?? null;
