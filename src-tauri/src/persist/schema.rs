@@ -104,8 +104,23 @@ fn note_legacy_books(conn: &Connection, now: i64) -> Result<(), super::PersistEr
     Ok(())
 }
 
+/// Per-connection settings. SQLite scopes these pragmas to a single
+/// connection, so every pooled connection must run this when it is created.
+/// rusqlite already defaults foreign keys on (bundled build) and a 5s busy
+/// timeout; they are restated so the guarantee does not hinge on build flags.
 pub fn ensure_runtime_pragmas(conn: &Connection) -> Result<(), super::PersistError> {
-    conn.execute_batch("PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;")?;
+    conn.execute_batch(
+        "PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000; PRAGMA synchronous = NORMAL;",
+    )?;
+    Ok(())
+}
+
+/// Database-wide settings that persist in the file once applied.
+///
+/// WAL lets readers (library snapshots) run while a download or refresh
+/// writes, and with `synchronous = NORMAL` it avoids an fsync per commit.
+pub fn ensure_database_pragmas(conn: &Connection) -> Result<(), super::PersistError> {
+    conn.query_row("PRAGMA journal_mode = WAL", [], |_| Ok(()))?;
     Ok(())
 }
 
