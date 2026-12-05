@@ -17,6 +17,15 @@ export default defineConfig({
   test: {
     environment: "jsdom",
     include: ["src/__tests__/**/*.test.{ts,tsx}"],
+    coverage: {
+      provider: "v8",
+      include: ["src/**/*.{ts,tsx}"],
+      exclude: ["src/__tests__/**", "src/main.tsx", "src/**/*.d.ts"],
+      reporter: ["text-summary", "html"],
+      // A floor just under the current numbers: new code without tests
+      // fails CI instead of quietly lowering coverage. Raise as it grows.
+      thresholds: { lines: 80, statements: 79, functions: 78, branches: 76 },
+    },
   },
   css: {
     postcss: {
