@@ -43,6 +43,7 @@ const OpdsCatalogScreenContainer: React.FC = () => {
         catalog={catalogQuery.data}
         loading={catalogQuery.isFetching}
         error={catalogQuery.error?.message ?? null}
+        onRetry={() => void catalogQuery.refetch()}
         page={connection.page}
         onPageChange={connection.changePage}
         downloadStatuses={downloads.downloadStatuses}

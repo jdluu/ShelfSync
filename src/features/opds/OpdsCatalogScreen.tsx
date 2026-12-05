@@ -36,6 +36,8 @@ interface OpdsCatalogScreenProps {
   error: string | null;
   page: number;
   onPageChange: (page: number) => void;
+  /** Re-requests the current catalog page after a load error. */
+  onRetry?: () => void;
   downloadStatuses?: Record<string, DownloadStatus>;
   downloadErrors?: Record<string, string | null>;
   downloadLocalPaths?: Record<string, string | null>;
@@ -74,6 +76,7 @@ export const OpdsCatalogScreen: React.FC<OpdsCatalogScreenProps> = ({
   catalog,
   loading,
   error,
+  onRetry,
   page,
   onPageChange,
   downloadStatuses = {},
@@ -316,6 +319,7 @@ export const OpdsCatalogScreen: React.FC<OpdsCatalogScreenProps> = ({
               catalog={catalog}
               loading={loading}
               error={error}
+              onRetry={onRetry}
               page={page}
               onPageChange={onPageChange}
               downloadConfig={{
