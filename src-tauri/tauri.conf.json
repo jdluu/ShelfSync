@@ -13,7 +13,7 @@
   "app": {
     "windows": [
       {
-        "title": "shelfsync",
+        "title": "ShelfSync",
         "width": 800,
         "height": 600
       }
