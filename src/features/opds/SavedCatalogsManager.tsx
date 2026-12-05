@@ -2,10 +2,11 @@ import { BookMarked, Plus, Trash2 } from "lucide-react";
 import type React from "react";
 import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/Button";
+import { credentialsService } from "@/services/credentials";
 import { type SavedCatalog, savedCatalogsService } from "@/services/savedCatalogs";
 
 interface SavedCatalogsManagerProps {
-  onConnectTo: (catalog: SavedCatalog) => void;
+  onConnectTo: (catalog: SavedCatalog) => void | Promise<void>;
   refreshKey?: number;
 }
 
@@ -45,10 +46,12 @@ export const SavedCatalogsManager: React.FC<SavedCatalogsManagerProps> = ({
     }
   }, []);
 
-  const handleDelete = async (id: string) => {
-    setDeletingId(id);
+  const handleDelete = async (catalog: SavedCatalog) => {
+    setDeletingId(catalog.id);
     try {
-      await savedCatalogsService.delete(id);
+      await savedCatalogsService.delete(catalog.id);
+      // Forget the stored password too; a removed catalog keeps no secrets.
+      await credentialsService.remove(catalog.url, catalog.username).catch(() => {});
       await load();
     } finally {
       setDeletingId(null);
@@ -85,7 +88,7 @@ export const SavedCatalogsManager: React.FC<SavedCatalogsManagerProps> = ({
               <div className="flex items-center gap-1 shrink-0">
                 <Button
                   variant="primary"
-                  onClick={() => onConnectTo(catalog)}
+                  onClick={() => void onConnectTo(catalog)}
                   className="btn-xs gap-1"
                   aria-label={`Connect to ${catalog.name}`}
                 >
@@ -94,7 +97,7 @@ export const SavedCatalogsManager: React.FC<SavedCatalogsManagerProps> = ({
                 </Button>
                 <Button
                   variant="ghost"
-                  onClick={() => handleDelete(catalog.id)}
+                  onClick={() => handleDelete(catalog)}
                   disabled={deletingId === catalog.id}
                   className="btn-xs btn-square text-error"
                   aria-label={`Remove ${catalog.name} from saved catalogs`}

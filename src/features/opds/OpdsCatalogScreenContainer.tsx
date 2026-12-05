@@ -69,6 +69,7 @@ const OpdsCatalogScreenContainer: React.FC = () => {
         onRefreshLibrary={offline.handleRefreshLibrary}
         onViewDetails={orchestration.openDetail}
         onSaveCatalog={orchestration.handleSaveCatalog}
+        credentialNotice={connection.credentialNotice}
         savedCatalogs={
           <SavedCatalogsManager
             onConnectTo={connection.connectToSaved}

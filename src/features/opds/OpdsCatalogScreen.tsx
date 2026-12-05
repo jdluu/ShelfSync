@@ -9,6 +9,7 @@ import type {
   PublicationLibraryInfo,
 } from "@/types/offline";
 import type { Catalog, DownloadStatus, MediaType, Publication } from "@/types/opds";
+import { isMobile } from "@/utils/tauri";
 import { isValidOpdsCatalogUrl } from "@/utils/url";
 import { OpdsCatalogView } from "./OpdsCatalogView";
 
@@ -59,6 +60,8 @@ interface OpdsCatalogScreenProps {
   onViewDetails?: (publication: Publication) => void;
   onSaveCatalog?: () => void | Promise<void>;
   savedCatalogs?: React.ReactNode;
+  /** Asks for a missing password, e.g. after choosing a saved catalog. */
+  credentialNotice?: string | null;
 }
 
 export const OpdsCatalogScreen: React.FC<OpdsCatalogScreenProps> = ({
@@ -91,11 +94,17 @@ export const OpdsCatalogScreen: React.FC<OpdsCatalogScreenProps> = ({
   onViewDetails,
   onSaveCatalog,
   savedCatalogs,
+  credentialNotice = null,
 }) => {
   const [validationError, setValidationError] = useState<string | null>(null);
   const [refreshingLibrary, setRefreshingLibrary] = useState(false);
   const [refreshSummary, setRefreshSummary] = useState<string | null>(null);
   const contentRegionRef = useRef<HTMLDivElement | null>(null);
+  const passwordRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    if (credentialNotice) passwordRef.current?.focus();
+  }, [credentialNotice]);
   const previousPageRef = useRef<number | null>(null);
 
   useEffect(() => {
@@ -175,8 +184,10 @@ export const OpdsCatalogScreen: React.FC<OpdsCatalogScreenProps> = ({
                 Connect your shelf
               </h2>
               <p className="text-sm text-base-content/60">
-                Point ShelfSync at your OPDS catalog. Credentials stay in memory and are never
-                saved.
+                Point ShelfSync at any OPDS catalog. Public catalogs need no account.{" "}
+                {isMobile()
+                  ? "If you sign in, your password is stored encrypted on this device."
+                  : "If you sign in, your password stays in memory until you close ShelfSync."}
               </p>
             </div>
 
@@ -217,13 +228,24 @@ export const OpdsCatalogScreen: React.FC<OpdsCatalogScreenProps> = ({
                 </span>
                 <input
                   id="opds-password"
+                  ref={passwordRef}
                   type="password"
-                  autoComplete="new-password"
+                  autoComplete="current-password"
                   value={password}
                   onChange={(e) => onPasswordChange(e.target.value)}
+                  aria-describedby={credentialNotice ? "opds-credential-notice" : undefined}
                   className="input input-bordered w-full"
                 />
               </label>
+              {credentialNotice && (
+                <p
+                  id="opds-credential-notice"
+                  role="status"
+                  className="text-sm text-base-content sm:col-span-2"
+                >
+                  {credentialNotice}
+                </p>
+              )}
             </div>
 
             <div className="card-actions justify-between items-center">
