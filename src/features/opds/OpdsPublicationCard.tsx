@@ -250,7 +250,7 @@ export const OpdsPublicationCard: React.FC<OpdsPublicationCardProps> = ({
               </p>
             )}
 
-            {selectedFormat && status === "idle" && (
+            {selectedFormat && (status === "idle" || status === "failed") && (
               <Button
                 variant="primary"
                 size="sm"
