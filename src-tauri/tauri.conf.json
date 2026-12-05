@@ -14,8 +14,11 @@
     "windows": [
       {
         "title": "ShelfSync",
-        "width": 800,
-        "height": 600
+        "width": 1200,
+        "height": 820,
+        "minWidth": 360,
+        "minHeight": 540,
+        "center": true
       }
     ],
     "security": {
