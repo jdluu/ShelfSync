@@ -19,8 +19,35 @@ export const isMobile = (): boolean => {
 };
 
 /**
+ * Error raised when a Tauri command fails. The backend serializes its errors
+ * as plain strings, which `invoke` rejects with as-is; wrapping them keeps
+ * `error.message` and `instanceof Error` working everywhere in the UI.
+ */
+export class CommandError extends Error {
+  readonly command: string;
+
+  constructor(command: string, message: string) {
+    super(message);
+    this.name = "CommandError";
+    this.command = command;
+  }
+}
+
+export function toCommandError(command: string, rejection: unknown): Error {
+  if (rejection instanceof Error) return rejection;
+  if (typeof rejection === "string" && rejection.trim()) {
+    return new CommandError(command, rejection);
+  }
+  if (rejection && typeof rejection === "object" && "message" in rejection) {
+    return new CommandError(command, String((rejection as { message: unknown }).message));
+  }
+  return new CommandError(command, `${command} failed`);
+}
+
+/**
  * Safely calls a Tauri invoke command.
- * Returns the defaultValue if not running in Tauri.
+ * Returns the defaultValue if not running in Tauri. Failures always reject
+ * with an `Error` whose message is the backend's error text.
  */
 export async function safeInvoke<T>(
   command: string,
@@ -28,7 +55,11 @@ export async function safeInvoke<T>(
   defaultValue?: T,
 ): Promise<T> {
   if (isTauri()) {
-    return invoke<T>(command, args);
+    try {
+      return await invoke<T>(command, args);
+    } catch (rejection) {
+      throw toCommandError(command, rejection);
+    }
   }
 
   if (defaultValue !== undefined) {
