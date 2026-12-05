@@ -128,12 +128,12 @@ export const OpdsCatalogView: React.FC<OpdsCatalogViewProps> = ({
       <header className="flex flex-col gap-1 border-b border-base-300 pb-4">
         <h2 className="text-2xl font-bold">{catalog.title}</h2>
         {catalog.updated && (
-          <p className="text-sm text-base-content/60">
+          <p className="text-sm text-base-content/70">
             Last updated: {new Date(catalog.updated).toLocaleDateString()}
           </p>
         )}
         {catalog.authors && catalog.authors.length > 0 && (
-          <p className="text-sm text-base-content/60">By: {catalog.authors.join(", ")}</p>
+          <p className="text-sm text-base-content/70">By: {catalog.authors.join(", ")}</p>
         )}
         {catalog.links && catalog.links.length > 0 && (
           <nav className="flex flex-wrap gap-2 mt-2" aria-label="Catalog navigation">

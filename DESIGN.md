@@ -51,13 +51,22 @@ interactive elements only. Everything else is paper and ink.
 | base-300 (borders/wells) | `#e4dccc` | `#2b2722` |
 | base-content (ink) | `#2b2620` | `#ece5d8` |
 | primary (accent) | `#c88a3d` | `#e0a458` |
-| primary-content | `#fffdf9` | `#1c1712` |
+| primary-content | `#1c1712` | `#1c1712` |
 | secondary | `#7a6a54` (leather) | `#b3a184` |
 | neutral | `#57503f` | `#3a352c` |
-| info | `#5b7d9e` | `#8fb0cc` |
-| success | `#6a8f5f` | `#93b886` |
-| warning | `#b08a3e` | `#d4b06a` |
-| error | `#b0563f` | `#d98a72` |
+| info | `#4f6c89` | `#8fb0cc` |
+| success | `#54724c` | `#93b886` |
+| warning | `#81652d` | `#d4b06a` |
+| error | `#a7513c` | `#d98a72` |
+
+Light-theme status colors are dark enough to read as text (4.5:1 on page and
+cards). The amber accent is a fill, never body text: on paper it is only
+2.75:1, so text on it is ink and selected states use ink plus weight.
+
+Secondary text is ink at **70% opacity** (`text-base-content/70`) and never
+lighter: that is the lowest that still meets WCAG AA (4.5:1) on both page and
+card surfaces in both themes. Placeholders use the same floor. Hierarchy
+comes from size and weight, not from fading text further.
 
 Keep accent-adjacent colors under 45% saturation: no more than one accent,
 with strict saturation discipline. No purple, no gradients, no glow.

@@ -57,10 +57,10 @@ describe("brandTokens — Brand v2 semantic token contract", () => {
       status: {
         secondary: "#7a6a54",
         neutral: "#57503f",
-        info: "#5b7d9e",
-        success: "#6a8f5f",
-        warning: "#b08a3e",
-        error: "#b0563f",
+        info: "#4f6c89",
+        success: "#54724c",
+        warning: "#81652d",
+        error: "#a7513c",
       },
     });
   });
@@ -80,6 +80,21 @@ describe("brandTokens — Brand v2 semantic token contract", () => {
       },
     });
   });
+
+  it.each(["paper", "lamplight"] as const)(
+    "keeps %s status colors readable as text on page and card surfaces (WCAG AA)",
+    (theme) => {
+      const tokens = theme === "paper" ? paper : lamplight;
+      for (const role of ["info", "success", "warning", "error"] as const) {
+        for (const surface of [tokens.surface.page, tokens.surface.card]) {
+          expect(
+            contrastRatio(tokens.status[role], surface),
+            `${theme} ${role} on ${surface}`,
+          ).toBeGreaterThanOrEqual(4.5);
+        }
+      }
+    },
+  );
 
   it.each(["paper", "lamplight"] as const)("keeps %s ink readable on its page surface", (theme) => {
     const tokens = theme === "paper" ? paper : lamplight;

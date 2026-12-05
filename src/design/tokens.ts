@@ -41,20 +41,20 @@ export const brandTokens = {
         /** accent — deeper amber for small interactive elements */
         active: "#a87838",
       },
-      /** Status and secondary roles. */
+      /** Status and secondary roles. Each meets WCAG AA (4.5:1) as text on page and card. */
       status: {
         /** secondary — leather */
         secondary: "#7a6a54",
         /** neutral */
         neutral: "#57503f",
         /** info */
-        info: "#5b7d9e",
+        info: "#4f6c89",
         /** success */
-        success: "#6a8f5f",
+        success: "#54724c",
         /** warning */
-        warning: "#b08a3e",
+        warning: "#81652d",
         /** error */
-        error: "#b0563f",
+        error: "#a7513c",
       },
     },
     /** Warm night reading room (DaisyUI theme "lamplight"). */

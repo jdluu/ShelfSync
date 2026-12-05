@@ -123,7 +123,7 @@ export const OpdsPublicationCard: React.FC<OpdsPublicationCardProps> = ({
                 }}
               />
             ) : (
-              <BookIcon className="w-8 h-8 text-base-content/30" aria-hidden="true" />
+              <BookIcon className="w-8 h-8 text-base-content/70" aria-hidden="true" />
             )}
           </div>
           <div className="flex flex-col gap-1 flex-1 min-w-0">
@@ -136,7 +136,7 @@ export const OpdsPublicationCard: React.FC<OpdsPublicationCardProps> = ({
             </h3>
             {publication.authors && publication.authors.length > 0 && (
               <p
-                className="text-xs text-base-content/60 truncate"
+                className="text-xs text-base-content/70 truncate"
                 title={publication.authors.join(", ")}
               >
                 {publication.authors.join(", ")}
@@ -144,7 +144,7 @@ export const OpdsPublicationCard: React.FC<OpdsPublicationCardProps> = ({
             )}
             {publication.series && (
               <p
-                className="text-[10px] text-secondary truncate"
+                className="text-xs text-secondary truncate"
                 title={`${publication.series.name}${publication.series.index ? ` #${publication.series.index}` : ""}`}
               >
                 {publication.series.name}
@@ -165,7 +165,7 @@ export const OpdsPublicationCard: React.FC<OpdsPublicationCardProps> = ({
               <LibraryStateBadge record={fallbackSuperseded} />
             )}
             {primaryRecord?.section === "unavailable" && primaryRecord.local_relative_path && (
-              <span className="text-[10px] text-base-content/60">local copy kept on device</span>
+              <span className="text-xs text-base-content/70">local copy kept on device</span>
             )}
           </div>
         )}
@@ -315,7 +315,7 @@ export const OpdsPublicationCard: React.FC<OpdsPublicationCardProps> = ({
 
         {publication.descriptions && publication.descriptions.length > 0 && (
           <p
-            className="text-xs text-base-content/50 line-clamp-2 mt-1"
+            className="text-xs text-base-content/70 line-clamp-2 mt-1"
             title={publication.descriptions.join(" ")}
           >
             {publication.descriptions.join(" ")}

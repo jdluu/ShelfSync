@@ -42,7 +42,7 @@ export const Field: React.FC<FieldProps> = ({
         />
       </label>
       {helper && (
-        <p id={helperId} className="text-xs text-base-content/60 mt-1">
+        <p id={helperId} className="text-xs text-base-content/70 mt-1">
           {helper}
         </p>
       )}
