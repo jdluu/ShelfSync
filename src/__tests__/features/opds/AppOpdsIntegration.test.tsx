@@ -1,10 +1,14 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "@/App";
 import { useSettingsStore } from "@/store/settingsStore";
 
 vi.mock("@/features/opds/OpdsCatalogScreenContainer", () => ({
   default: () => <div data-testid="mock-opds-container">Mocked OPDS Container</div>,
+}));
+
+vi.mock("@/features/library/LibraryScreen", () => ({
+  default: () => <div data-testid="mock-library">Mocked Library</div>,
 }));
 
 vi.mock("@/store/settingsStore", () => ({
@@ -59,5 +63,28 @@ describe("OPDS app shell integration", () => {
 
     expect(await screen.findByTestId("mock-opds-container")).toBeDefined();
     expect(screen.queryByText("Choose Your Role")).toBeNull();
+  });
+
+  it("switches between the catalog and the on-device library", async () => {
+    render(<App />);
+
+    const catalog = await screen.findByTestId("mock-opds-container");
+    expect(screen.getByRole("button", { name: "Catalog" }).getAttribute("aria-current")).toBe(
+      "page",
+    );
+    expect(screen.queryByTestId("mock-library")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Library" }));
+
+    expect(await screen.findByTestId("mock-library")).toBeDefined();
+    expect(screen.getByRole("button", { name: "Library" }).getAttribute("aria-current")).toBe(
+      "page",
+    );
+    // The catalog stays mounted (keeping its connection) but is hidden.
+    expect(catalog.isConnected).toBe(true);
+    expect(catalog.closest("[hidden]")).not.toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Catalog" }));
+    expect(catalog.closest("[hidden]")).toBeNull();
   });
 });

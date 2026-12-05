@@ -5,11 +5,13 @@ import { BrandLogo } from "@/components/ui/BrandLogo";
 import { SettingsSidebar } from "./SettingsSidebar";
 
 interface HeaderProps {
-  title: string;
+  title?: string;
+  /** Section switcher shown after the wordmark; replaces the title. */
+  nav?: React.ReactNode;
   actions?: React.ReactNode;
 }
 
-export const Header: React.FC<HeaderProps> = ({ title, actions }) => {
+export const Header: React.FC<HeaderProps> = ({ title, nav, actions }) => {
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
 
   return (
@@ -26,7 +28,12 @@ export const Header: React.FC<HeaderProps> = ({ title, actions }) => {
             </span>
           </div>
           <div className="h-6 w-px bg-base-300 mx-1 hidden sm:block"></div>
-          <span className="text-sm font-medium text-base-content/70 hidden sm:block">{title}</span>
+          {nav ??
+            (title && (
+              <span className="text-sm font-medium text-base-content/70 hidden sm:block">
+                {title}
+              </span>
+            ))}
         </div>
 
         <div className="flex items-center gap-1 sm:gap-3">
