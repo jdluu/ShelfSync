@@ -1,7 +1,11 @@
 # AGENTS.md
 
-Runtime instructions for ShelfSync, a Tauri 2 (Rust + React/TS) Grimmory/OPDS client that downloads verified
-publications into an offline library. Not a reader. User docs: `README.md`. Design system: `DESIGN.md`.
+Runtime instructions for ShelfSync, a Tauri 2 (Rust + React/TS) client for **any OPDS catalog**
+that downloads verified publications into an offline library. Not a reader.
+
+The only markdown files in the repo are `README.md` (users), `AGENTS.md` (this file),
+`PRODUCT.md` (product truth: users, purpose, principles), and `DESIGN.md` (visual system). Release
+notes live on GitHub Releases, not in a changelog file.
 
 ## Commands
 
@@ -13,7 +17,7 @@ Non-login shells miss the toolchain: `export PATH="$HOME/.local/bin:$HOME/.local
 | Desktop dev | `pnpm tauri dev` |
 | Typecheck + bundle (CI) | `pnpm build` |
 | Lint/format (CI) | `pnpm exec biome check .` |
-| Frontend tests (CI) | `pnpm vitest run` (expect 32 files / 328 tests) |
+| Frontend tests (CI) | `pnpm vitest run` |
 | One spec | `pnpm vitest run src/__tests__/design/tokens.test.ts` |
 | One test by name | `pnpm vitest run -t "tokens"` |
 | Rust fmt (CI) | `cargo fmt --manifest-path src-tauri/Cargo.toml --check` |
@@ -24,49 +28,58 @@ Non-login shells miss the toolchain: `export PATH="$HOME/.local/bin:$HOME/.local
 | Android APK | `pnpm build:android` (needs `ANDROID_NDK_HOME`) |
 | Signing secrets | `pnpm secrets:fetch` |
 
-No `pnpm test` script exists; if `pnpm lint` prints "Linter process terminated abnormally", re-run `node node_modules/@biomejs/biome/bin/biome check .`, because that OOM has faked a green exit before.
+No `pnpm test` script exists. If `pnpm lint` prints "Linter process terminated abnormally", re-run
+`node node_modules/@biomejs/biome/bin/biome check .`, because that OOM has faked a green exit
+before. CI uses the latest stable Rust, so run `rustup update stable` before trusting a local
+clippy pass.
 
 ### Build output on this machine
 
 Rust build output does not land in `src-tauri/target/`. The global `~/.cargo/config.toml` sets
 `build.target-dir` to a nested btrfs subvolume (`~/.buildcache/cargo-target`), because `/` is a
 snapshotted btrfs subvolume: a snapshot taken while `target/` exists keeps every block referenced, so
-`cargo clean` frees nothing. A 35G `target/` was cleaned on 2026-10-19 and 34G stayed pinned until
-recent snapshots were deleted. Do not set `CARGO_TARGET_DIR` back inside the repo, and expect
+`cargo clean` frees nothing. Do not set `CARGO_TARGET_DIR` back inside the repo, and expect
 `src-tauri/target/` to be absent or empty.
 
 ## Boundaries
 
 ### Always do
-- Land work as a `feat|fix|chore|docs/...` branch -> PR -> squash-merge -> delete branch. Never push to `main`.
-- Add tests for new logic: `src/__tests__/` (mirroring `src/` paths) and a `#[cfg(test)]` mod beside Rust code.
-- Keep domain models provider-neutral; keep OPDS/Grimmory specifics in the provider adapter.
-- Gate desktop-only peers behind `#[cfg(desktop)]`. Android runs no peer services; only `INTERNET` and `ACCESS_NETWORK_STATE` remain.
-- Preserve redaction: `CatalogConfig` has a manual `Debug` printing `***`; `OpdsCredentials` keeps plain `Serialize` and must never reach a log sink.
+- Land work as a `feat|fix|perf|refactor|test|chore|docs/...` branch -> PR -> CI green -> squash
+  auto-merge -> branch deleted. `main` is protected by a ruleset (PR required, `frontend`, `rust`
+  and `frontend-compile` checks required); never push to it directly.
+- Keep each PR to one concern and each commit atomic, with a conventional message.
+- Add tests for new logic: `src/__tests__/` (mirroring `src/` paths) and a `#[cfg(test)]` mod
+  beside Rust code. Tests assert observable behavior, not implementation details.
+- Keep domain models provider-neutral; keep server-specific quirks in the provider adapter.
+- Gate desktop-only code behind `#[cfg(desktop)]`. Android needs only `INTERNET` and
+  `ACCESS_NETWORK_STATE`.
+- Preserve redaction: `CatalogConfig` has a manual `Debug` printing `***`; `OpdsCredentials` keeps
+  plain `Serialize` and must never reach a log sink.
 
 ### Ask first
-- Version bumps, tags, releases, deleting remote branches or releases.
 - Any change to the Android signing key or the Tauri updater `pubkey`.
 - Deleting user content, or dropping it from the local library.
-- Adding a runtime dependency or changing an IPC command signature.
-- New features: the feature freeze is active and needs a `feature-freeze-exception` issue.
+- Storing desktop credentials anywhere but memory.
 
 ### Never do
 - Render EPUBs or add reading UI. ShelfSync downloads and verifies; Leafline reads.
 - Identify a publication by filename, local path, title, or unscoped integer id.
 - Delete user content automatically; deletion is always explicit.
 - Write credentials into source, fixtures, generated files, or committed env files.
-- Use private Grimmory endpoints for the primary catalog flow.
+- Depend on private or server-specific endpoints for the primary catalog flow; use standard OPDS.
 - Commit `*.jks`, `keystore.properties`, `keys/`, or `.env.infisical`.
-- Remove legacy implementation wholesale before replacement tests cover the retired behaviour.
+- Add markdown files beyond the four listed above.
 
-Credentials live behind the `CredentialCipher` / `CredentialStore` traits in `src-tauri/src/credentials/mod.rs`:
-`InMemorySessionStore` on desktop (never touches disk), AES/GCM via Android Keystore JNI on Android (sealed base64
-in `opds-credentials.json`, atomic write). `CredentialStoreError::Corrupt` and `::Cipher` mean "prompt re-entry".
+Credentials live behind the `CredentialCipher` / `CredentialStore` traits in
+`src-tauri/src/credentials/mod.rs`: `InMemorySessionStore` on desktop (never touches disk), AES/GCM
+via Android Keystore JNI on Android (sealed base64 in `opds-credentials.json`, atomic write).
+`CredentialStoreError::Corrupt` and `::Cipher` mean "prompt re-entry".
 
 ## App boundaries
 
-Source of truth for the split with Leafline; the apps share only the EPUB file. Offline states are `complete / downloading / failed / unavailable / superseded`; future progress sync is KOReader-style records.
+Source of truth for the split with Leafline; the apps share only the downloaded file. Offline
+states are `complete / downloading / failed / unavailable / superseded`; future progress sync is
+KOReader-style records.
 
 | Concern | Leafline | ShelfSync |
 |---|---|---|
@@ -75,34 +88,34 @@ Source of truth for the split with Leafline; the apps share only the EPUB file. 
 | Rendering | Readium EPUB | none |
 | Catalog | OPDS client only | browse, authenticated download, reconcile |
 | Local data | Room: reading position, bookmarks, highlights | SQLite: publications, acquisitions, revisions, download jobs |
-| Calibre | out of scope | legacy compatibility layer only |
 
-Leafline must never host a server, mutate a Calibre `metadata.db`, implement OPDS server logic, or duplicate ShelfSync's download-job model beyond what reading needs.
+Leafline must never host a server, implement OPDS server logic, or duplicate ShelfSync's
+download-job model beyond what reading needs.
 
 ## Project structure
 
 ```
-src/                            React 19 + TS 5.9 + Vite
+src/                            React 19 + TS + Vite
   features/opds/                screens and containers
   services/, store/, types/     OPDS clients; Zustand stores; Zod schemas for every IPC payload
   utils/tauri.ts                safeInvoke / safeStoreLoad IPC wrappers
+  design/tokens.ts              design tokens; DESIGN.md is the source of truth
   __tests__/                    Vitest specs mirroring src/ paths
 src-tauri/src/
   commands/                     IPC handlers; commands/opds/ splits transport, catalog, download
   opds/                         parser, transport, http_client, acquisition, verify, downloader/, install/
   persist/, offline/            provider-scoped identity + job states; refresh reconciliation
   credentials/                  Cipher/Store traits; Android JNI impl
-  core/                         domain logic + Calibre SQLite legacy layer
 src-tauri/test/fixtures/opds/   XML fixtures; e2e/ Playwright (local only)
 scripts/sync-secrets.js         Infisical -> keystore.properties
-src/design/tokens.ts           design tokens; DESIGN.md is the source of truth
 screenshots/                    README images, referenced relatively from README.md
 ```
 
 ## Code style
 
 Biome: 2-space indent, 100-column, double quotes, `recommended` rules. Match the surrounding file.
-Frontend IPC goes through `safeInvoke`, never bare `invoke`; Rust errors are `thiserror` enums (`anyhow` is not a dependency). See `src/services/opdsClient.ts` and `src-tauri/src/opds/errors.rs`:
+Frontend IPC goes through `safeInvoke`, never bare `invoke`; Rust errors are `thiserror` enums
+(`anyhow` is not a dependency). See `src/services/opdsClient.ts` and `src-tauri/src/opds/errors.rs`:
 
 ```ts
 async listCatalogs(): Promise<SavedCatalog[]> {
@@ -119,7 +132,8 @@ pub enum AcquisitionError {
 
 ## Testing
 
-Vitest + jsdom, specs in `src/__tests__/`, no coverage gate. Mock the Tauri bridge, never the network; copy `src/__tests__/features/opds/OpdsCatalogScreenContainer.test.tsx`:
+Vitest + jsdom, specs in `src/__tests__/`. Mock the Tauri bridge, never the network; copy
+`src/__tests__/features/opds/OpdsCatalogScreenContainer.test.tsx`:
 
 ```tsx
 const tauriState = vi.hoisted(() => ({ enabled: false }));
@@ -129,24 +143,57 @@ vi.mock("@/utils/tauri", () => ({
 }));
 ```
 
-A bare `vi.fn()` resolves `undefined`; a component awaiting it and reading `.length` throws *after* the suite reports green, and vitest exits non-zero. Rust tests are hermetic: `opds/live_grimmory_tests.rs` is misleadingly named and parses a committed fixture.
+A bare `vi.fn()` resolves `undefined`; a component awaiting it and reading `.length` throws *after*
+the suite reports green, and vitest exits non-zero. Rust tests are hermetic: HTTP behavior is
+tested against in-process `axum` servers, and `opds/live_grimmory_tests.rs` (misleadingly named)
+parses a committed fixture.
+
+When a test fails, decide whether the logic or the test is wrong before changing either. A test
+that only restates the implementation (class names, call counts with no observable effect) is
+stale; rewrite it to assert what the user or caller sees.
 
 ## Git workflow
 
-- Branch `feat|fix|chore|docs/...` referencing an issue; conventional commits, no emojis or em dashes, `Closes #N`. Never commit roadmap or planning docs.
-- If `main` CI is red, fix CI on its own branch and merge it first, then rebase dependents (`git rebase main && git push --force-with-lease`).
-- Board "ShelfSync Development" (project 6, status field `PVTSSF_lAHOBPhPDc4BhPM5zhgLqQo`): use raw GraphQL via `gh api graphql`; `gh project item-list` errors on this owner type. Complex payloads go through `--input file.json`.
+- Branch `type/short-topic` referencing an issue; conventional commits, no emojis or em dashes,
+  `Closes #N` in the PR body. Never commit roadmap or planning docs.
+- If `main` CI is red, fix CI on its own branch and merge it first, then rebase dependents
+  (`git rebase main && git push --force-with-lease`).
+- Board "ShelfSync Development" (project 6, status field `PVTSSF_lAHOBPhPDc4BhPM5zhgLqQo`): use raw
+  GraphQL via `gh api graphql`; `gh project item-list` errors on this owner type. Complex payloads
+  go through `--input file.json`.
 
 **Done when** every command marked `(CI)` above exits 0 locally and on the PR.
 
 ## Release and signing
 
-Infisical is the only source of signing secrets (`/android`: `SHELF_KEYSTORE_BASE64`, `shelfsync.key.{alias,password}`, `shelfsync.keystore.password`; `/tauri`: `TAURI_UPDATER_PRIVATE_KEY_BASE64`). GitHub holds exactly two, `INFISICAL_CLIENT_ID` and `INFISICAL_CLIENT_SECRET`; never add signing material back. `scripts/sync-secrets.js` falls back `INFISICAL_TOKEN` -> `.env.infisical` -> `infisical` CLI and fails closed on bad secrets.
+Versioning follows [SemVer](https://semver.org/). While on `0.x`, a release with new user-facing
+features bumps the minor version and a fixes-only release bumps the patch. Releases are
+pre-releases until the updater works.
 
-1. Bump the version in `package.json`, `src-tauri/Cargo.toml`, and `src-tauri/tauri.conf.json`. All three must match; `verify-version` reads only `tauri.conf.json`.
-2. Add a `CHANGELOG.md` entry, then merge through a PR.
-3. `git tag -a vX.Y.Z -m "ShelfSync vX.Y.Z" && git push origin vX.Y.Z` - the tag push triggers the workflow as a `prerelease`. For stable, `gh workflow run release.yml --ref main -f tag=vX.Y.Z -f release_type=stable`.
+Infisical is the only source of signing secrets (`/android`: `SHELF_KEYSTORE_BASE64`,
+`shelfsync.key.{alias,password}`, `shelfsync.keystore.password`; `/tauri`:
+`TAURI_UPDATER_PRIVATE_KEY_BASE64`). GitHub holds exactly two, `INFISICAL_CLIENT_ID` and
+`INFISICAL_CLIENT_SECRET`; never add signing material back. `scripts/sync-secrets.js` falls back
+`INFISICAL_TOKEN` -> `.env.infisical` -> `infisical` CLI and fails closed on bad secrets.
 
-Signing key policy: the Android release key must never rotate - Android refuses updates whose signing certificate differs, so a new key forces every user to uninstall and lose local data. Bad release recovery: re-tag cleanly (`gh release delete vX.Y.Z -y`, delete remote and local tag, re-tag, push) or re-dispatch; `publish` uploads with `--clobber` and keeps curated notes.
+1. Bump the version in `package.json`, `src-tauri/Cargo.toml` (and `Cargo.lock`), and
+   `src-tauri/tauri.conf.json` on a `chore/release-vX.Y.Z` branch and merge it through a PR. All
+   three must match; `verify-version` reads only `tauri.conf.json`.
+2. `git tag -a vX.Y.Z -m "ShelfSync vX.Y.Z" && git push origin vX.Y.Z`. The tag push runs
+   `release.yml` as a `prerelease`.
+3. Right away, create the release with curated notes:
+   `gh release create vX.Y.Z --verify-tag --prerelease --title "ShelfSync vX.Y.Z" --notes-file notes.md`.
+   The notes use Keep a Changelog sections (`Added`, `Changed`, `Fixed`, `Removed`, `Security`)
+   written for users, followed by a `Commits` section listing
+   `git log --oneline vPREV..vX.Y.Z`. The workflow's `publish` job finds the existing release
+   and attaches assets with `--clobber`, keeping the notes.
+4. For stable: `gh workflow run release.yml --ref main -f tag=vX.Y.Z -f release_type=stable`.
 
-Known gap: in-app updates do not work. `bundle.createUpdaterArtifacts` is off (no `.sig`, desktop bundles unsigned); the updater endpoint does not resolve while the newest release is a pre-release; the `/tauri` key is not a valid minisign key.
+Signing key policy: the Android release key must never rotate. Android refuses updates whose
+signing certificate differs, so a new key forces every user to uninstall and lose local data. Bad
+release recovery: re-tag cleanly (`gh release delete vX.Y.Z -y`, delete remote and local tag,
+re-tag, push) or re-dispatch.
+
+Known gap: in-app updates do not work. `bundle.createUpdaterArtifacts` is off (no `.sig`, desktop
+bundles unsigned); the updater endpoint does not resolve while the newest release is a
+pre-release; the `/tauri` key is not a valid minisign key.
