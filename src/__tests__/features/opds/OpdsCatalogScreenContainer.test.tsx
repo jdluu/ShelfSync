@@ -21,7 +21,8 @@ vi.mock("@/services/opdsClient", () => ({
   opdsClient: {
     fetchCatalog: vi.fn(),
     downloadPublication: vi.fn(),
-    onDownloadProgress: vi.fn(),
+    onAnyDownloadProgress: vi.fn(() => () => {}),
+    cancelDownload: vi.fn().mockResolvedValue(true),
   },
 }));
 
@@ -228,7 +229,7 @@ describe("OpdsCatalogScreenContainer", () => {
   });
 
   describe("downloads", () => {
-    it("invokes startDownload with selected format and current download config", async () => {
+    it("downloads the selected format with the current catalog config and current download config", async () => {
       const publication = createPublication({ id: "pub-download-1" });
       renderContainer();
 
@@ -287,13 +288,58 @@ describe("OpdsCatalogScreenContainer", () => {
       expect(statusAlert?.textContent).toContain("Download failed");
     });
 
+    it("cancelling one download leaves another running", async () => {
+      tauriState.enabled = true;
+      vi.mocked(opdsClient.downloadPublication).mockImplementation(
+        () => new Promise<DownloadResult>(() => {}),
+      );
+
+      renderContainer();
+      await connectThroughForm(
+        createCatalog({
+          publications: [
+            createPublication({ id: "pub-a", title: "Dune" }),
+            createPublication({
+              id: "pub-b",
+              title: "Emma",
+              links: [
+                { href: "https://example.com/emma.epub", media_type: "application/epub+zip" },
+              ],
+            }),
+          ],
+        }),
+      );
+      await waitFor(() => {
+        expect(screen.queryByText("Emma")).not.toBeNull();
+      });
+
+      for (const title of ["Dune", "Emma"]) {
+        // A downloading card hides its format picker, so the pending one is always last.
+        const formatButtons = screen.getAllByRole("button", { name: "Select download format" });
+        fireEvent.click(formatButtons.at(title === "Dune" ? 0 : -1) as HTMLElement);
+        fireEvent.click(screen.getByRole("option", { name: "EPUB" }));
+        const download = await screen.findByRole("button", { name: `Download ${title} as EPUB` });
+        fireEvent.click(download);
+        await screen.findByRole("progressbar", { name: `Downloading ${title}` });
+      }
+
+      fireEvent.click(screen.getByRole("button", { name: "Cancel download of Dune" }));
+
+      expect(opdsClient.cancelDownload).toHaveBeenCalledWith("pub-a");
+      expect(opdsClient.cancelDownload).toHaveBeenCalledTimes(1);
+      await waitFor(() => {
+        expect(screen.queryByRole("progressbar", { name: "Downloading Dune" })).toBeNull();
+      });
+      expect(screen.getByRole("progressbar", { name: "Downloading Emma" })).not.toBeNull();
+    });
+
     it("threads live per-publication progress percent into publication cards", async () => {
       tauriState.enabled = true;
 
       let progressCallback: ((progress: DownloadProgress) => void) | null = null;
       let resolveDownload: ((result: DownloadResult) => void) | null = null;
 
-      vi.mocked(opdsClient.onDownloadProgress).mockImplementation((_publicationId, callback) => {
+      vi.mocked(opdsClient.onAnyDownloadProgress).mockImplementation((callback) => {
         progressCallback = callback;
         return () => {};
       });

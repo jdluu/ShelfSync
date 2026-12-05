@@ -19,7 +19,8 @@ vi.mock("@/services/opdsClient", () => ({
   opdsClient: {
     fetchCatalog: vi.fn(),
     downloadPublication: vi.fn(),
-    onDownloadProgress: vi.fn(),
+    onAnyDownloadProgress: vi.fn(() => () => {}),
+    cancelDownload: vi.fn().mockResolvedValue(true),
   },
 }));
 
