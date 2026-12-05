@@ -337,4 +337,34 @@ mod tests {
 
         assert_eq!(catalog.title, "Grimmory OPDS");
     }
+
+    #[tokio::test]
+    async fn credentials_do_not_carry_over_between_catalogs_on_the_shared_client() {
+        let server = TestServer::builder()
+            .http_transport()
+            .build(strict_public_catalog());
+        let url = server.server_url("/opds").unwrap();
+
+        // An authenticated client talks to the server first...
+        let private = OpdsClient::new(make_test_config(
+            url.as_str(),
+            "alice",
+            "secret".to_string(),
+        ))
+        .unwrap();
+        let rejected = private.fetch_catalog().await;
+        assert!(
+            rejected.is_err(),
+            "the strict server refuses requests with credentials"
+        );
+
+        // ...then an anonymous client on the same pooled connection must not
+        // inherit its Authorization header.
+        let public = OpdsClient::new(make_test_config(url.as_str(), "", String::new())).unwrap();
+        let catalog = public
+            .fetch_catalog()
+            .await
+            .expect("anonymous requests stay anonymous");
+        assert_eq!(catalog.title, "Grimmory OPDS");
+    }
 }

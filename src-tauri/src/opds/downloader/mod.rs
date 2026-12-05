@@ -27,8 +27,17 @@ pub const DEFAULT_MAX_DOWNLOAD_SIZE: u64 = 1024 * 1024 * 1024;
 ///
 /// Redirects are disabled so credentials never follow a hop to another
 /// origin; the downloader validates origins itself.
+/// The process-wide download client. reqwest clients are cheap handles to a
+/// shared pool, so cloning this keeps TLS roots loaded once and lets
+/// downloads from the same server reuse connections.
 pub fn download_http_client() -> Result<reqwest::Client, reqwest::Error> {
-    download_http_client_with_timeouts(DOWNLOAD_CONNECT_TIMEOUT, DOWNLOAD_READ_TIMEOUT)
+    static CLIENT: std::sync::OnceLock<reqwest::Client> = std::sync::OnceLock::new();
+    if let Some(client) = CLIENT.get() {
+        return Ok(client.clone());
+    }
+    let client =
+        download_http_client_with_timeouts(DOWNLOAD_CONNECT_TIMEOUT, DOWNLOAD_READ_TIMEOUT)?;
+    Ok(CLIENT.get_or_init(|| client).clone())
 }
 
 pub(crate) fn download_http_client_with_timeouts(
