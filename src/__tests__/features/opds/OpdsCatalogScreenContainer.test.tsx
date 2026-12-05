@@ -94,13 +94,9 @@ async function connectThroughForm(catalog: Catalog): Promise<void> {
   });
 }
 
+/** Dune offers only EPUB, so the card offers it without a format choice. */
 async function startEpubDownload(): Promise<void> {
-  fireEvent.click(screen.getByRole("button", { name: "Select download format" }));
-  fireEvent.click(screen.getByRole("option", { name: "EPUB" }));
-  await waitFor(() => {
-    expect(screen.queryByRole("button", { name: "Download Dune as EPUB" })).not.toBeNull();
-  });
-  fireEvent.click(screen.getByRole("button", { name: "Download Dune as EPUB" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Download Dune as EPUB" }));
 }
 
 beforeEach(() => {
@@ -431,10 +427,6 @@ describe("OpdsCatalogScreenContainer", () => {
       });
 
       for (const title of ["Dune", "Emma"]) {
-        // A downloading card hides its format picker, so the pending one is always last.
-        const formatButtons = screen.getAllByRole("button", { name: "Select download format" });
-        fireEvent.click(formatButtons.at(title === "Dune" ? 0 : -1) as HTMLElement);
-        fireEvent.click(screen.getByRole("option", { name: "EPUB" }));
         const download = await screen.findByRole("button", { name: `Download ${title} as EPUB` });
         fireEvent.click(download);
         await screen.findByRole("progressbar", { name: `Downloading ${title}` });

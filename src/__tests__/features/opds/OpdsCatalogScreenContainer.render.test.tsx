@@ -104,7 +104,7 @@ describe("OpdsCatalogScreenContainer rendering", () => {
     // Download controls for the card (format tags are replaced by the
     // download section once a catalog connection provides a config).
     expect(screen.getByRole("region", { name: "Download options" })).not.toBeNull();
-    expect(screen.getByRole("button", { name: "Select download format" })).not.toBeNull();
+    expect(screen.getByRole("button", { name: "Download Dune as EPUB" })).not.toBeNull();
 
     // Pagination controls driven by catalog pagination metadata.
     expect(screen.getByRole("button", { name: "Next page" })).not.toBeNull();

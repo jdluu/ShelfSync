@@ -57,7 +57,10 @@ export function usePublicationState({
     [publication],
   );
 
-  const [selectedFormat, setSelectedFormat] = useState<MediaType | null>(null);
+  const [chosenFormat, setSelectedFormat] = useState<MediaType | null>(null);
+  // With one format there is nothing to choose: offer it straight away.
+  const selectedFormat =
+    chosenFormat ?? (acquisitionFormats.length === 1 ? (acquisitionFormats[0] ?? null) : null);
   const [showFormatMenu, setShowFormatMenu] = useState(false);
 
   const formatLabels = useMemo(() => {

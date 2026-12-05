@@ -700,7 +700,7 @@ describe("OpdsCatalogView", () => {
         />,
       );
 
-      const button = screen.getByRole("button", { name: "Select download format" });
+      const button = screen.getByRole("button", { name: /^Download .+ as EPUB$/ });
       expect(button).not.toBeNull();
     });
 

@@ -58,8 +58,6 @@ describe("OpdsPublicationCard action buttons (Button primitive migration)", () =
           {...props}
         />,
       );
-      fireEvent.click(screen.getByRole("button", { name: "Select download format" }));
-      fireEvent.click(screen.getByRole("option", { name: "EPUB" }));
       return screen.getByRole("button", { name: "Download Dune as EPUB" });
     };
 

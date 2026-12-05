@@ -80,8 +80,6 @@ test("downloads a book, finds it in the Library tab, and deletes it", async ({ p
   await page.getByRole("button", { name: /New Releases/ }).click();
 
   const dune = card(page, "Dune");
-  await dune.getByRole("button", { name: "Select download format" }).click();
-  await dune.getByRole("option", { name: /EPUB/ }).click();
   await dune.getByRole("button", { name: "Download Dune as EPUB" }).click();
   await expect(dune.getByText("Downloaded: Dune.epub")).toBeVisible();
 
