@@ -10,8 +10,6 @@ mod install;
 #[cfg(test)]
 mod live_grimmory_tests;
 mod parser;
-#[cfg(test)]
-mod pipeline_integration_tests;
 mod transport;
 mod verify;
 
@@ -24,8 +22,8 @@ pub use acquisition::{
     select_acquisition, validate_download_url, DownloadPlan, MEDIA_TYPE_EPUB, MEDIA_TYPE_PDF,
 };
 pub use downloader::{
-    download_file, download_http_client, throttled, DownloadContext, ProgressCallback,
-    DEFAULT_MAX_DOWNLOAD_SIZE, DOWNLOAD_CONNECT_TIMEOUT, DOWNLOAD_READ_TIMEOUT, PROGRESS_INTERVAL,
+    download_http_client, throttled, DownloadContext, ProgressCallback, DEFAULT_MAX_DOWNLOAD_SIZE,
+    DOWNLOAD_CONNECT_TIMEOUT, DOWNLOAD_READ_TIMEOUT, PROGRESS_INTERVAL,
 };
 pub use errors::{AcquisitionError, DownloadError, OpdsTransportError};
 pub use http_client::{ClientPagination, OpdsClient};

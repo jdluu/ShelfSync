@@ -1,6 +1,5 @@
 use crate::opds::errors::DownloadError;
 use crate::opds::transport::{origin_matches, CatalogConfig};
-use crate::opds::verify::{ContentVerifier, Sha256Verifier};
 use crate::opds::DownloadPlan;
 use futures_util::StreamExt;
 use reqwest::header::{HeaderMap, HeaderValue, AUTHORIZATION, CONTENT_TYPE};
@@ -9,7 +8,6 @@ use std::time::Duration;
 use uuid::Uuid;
 
 mod progress;
-mod verify;
 
 pub use progress::{throttled, ProgressCallback, PROGRESS_INTERVAL};
 
@@ -166,88 +164,6 @@ pub(crate) fn check_content_type(
     Ok(())
 }
 
-pub async fn download_file(
-    plan: &DownloadPlan,
-    context: &DownloadContext,
-    dest_root: &Path,
-    progress_callback: Option<ProgressCallback>,
-) -> Result<PathBuf, DownloadError> {
-    download_file_with_verifier(plan, context, dest_root, progress_callback, &Sha256Verifier).await
-}
-
-pub async fn download_file_with_verifier<V: ContentVerifier>(
-    plan: &DownloadPlan,
-    context: &DownloadContext,
-    dest_root: &Path,
-    progress_callback: Option<ProgressCallback>,
-    verifier: &V,
-) -> Result<PathBuf, DownloadError> {
-    let response = send_download_request(plan, context).await?;
-
-    check_content_type(plan, &response)?;
-
-    let total_bytes = response.content_length();
-
-    let dest_path = validate_and_join_path(dest_root, &plan.destination)?;
-
-    let parent = dest_path.parent().ok_or_else(|| {
-        DownloadError::InvalidDestination("Failed to get parent directory".to_string())
-    })?;
-
-    if !parent.exists() {
-        std::fs::create_dir_all(parent).map_err(|e| {
-            DownloadError::InvalidDestination(format!("Failed to create parent directory: {}", e))
-        })?;
-    }
-
-    let part_path = make_unique_part_path(&dest_path);
-
-    let pre_existing = dest_path.exists();
-    let original_content: Option<Vec<u8>> = if pre_existing {
-        std::fs::read(&dest_path).ok()
-    } else {
-        None
-    };
-
-    if part_path.exists() {
-        let _ = std::fs::remove_file(&part_path);
-    }
-
-    let result = stream_to_file(
-        response,
-        &part_path,
-        context.max_size,
-        &progress_callback,
-        total_bytes,
-    )
-    .await;
-
-    match result {
-        Ok(_) => {
-            if let Err(e) = verify::ensure_verified(&part_path, None, verifier) {
-                let _ = std::fs::remove_file(&part_path);
-                return Err(e);
-            }
-            std::fs::rename(&part_path, &dest_path)
-                .map_err(|e| {
-                    let _ = std::fs::remove_file(&part_path);
-                    DownloadError::InvalidDestination(e.to_string())
-                })
-                .map(|_| dest_path)
-        }
-        Err(e) => {
-            let _ = std::fs::remove_file(&part_path);
-            if !pre_existing {
-                return Err(e);
-            }
-            if let Some(original) = original_content {
-                let _ = std::fs::write(&dest_path, original);
-            }
-            Err(e)
-        }
-    }
-}
-
 pub(crate) fn make_unique_part_path(dest_path: &Path) -> PathBuf {
     let temp_suffix = Uuid::new_v4().to_string();
     dest_path.with_extension(
@@ -272,39 +188,6 @@ fn is_accepted_content_type(received: &str, expected: &str) -> bool {
     }
 
     received_clean.eq_ignore_ascii_case(expected_clean)
-}
-
-fn validate_and_join_path(root: &Path, dest: &Path) -> Result<PathBuf, DownloadError> {
-    if dest.as_os_str().is_empty() {
-        return Err(DownloadError::InvalidDestination(
-            "Destination path is empty".to_string(),
-        ));
-    }
-
-    let canonical_root = std::fs::canonicalize(root).map_err(|_| {
-        DownloadError::InvalidDestination("Cannot canonicalize destination root".to_string())
-    })?;
-
-    let full_path = canonical_root.join(dest);
-
-    if !full_path.starts_with(&canonical_root) {
-        let _ = std::fs::canonicalize(&full_path).ok();
-        return Err(DownloadError::InvalidDestination(
-            "Destination path escapes root".to_string(),
-        ));
-    }
-
-    for component in full_path.components() {
-        if let std::path::Component::ParentDir = component {
-            if !full_path.starts_with(&canonical_root) {
-                return Err(DownloadError::InvalidDestination(
-                    "Path contains parent directory traversal".to_string(),
-                ));
-            }
-        }
-    }
-
-    Ok(full_path)
 }
 
 pub(crate) async fn stream_to_file(
@@ -388,6 +271,34 @@ mod tests {
             filename: dest_filename.to_string(),
             media_type: media_type.to_string(),
         }
+    }
+
+    /// One download attempt through the same steps the install pipeline
+    /// runs (request, content-type check, capped streaming), written
+    /// straight to `dest_root/plan.destination`. Replacement and
+    /// verification are the installer's job and are tested there.
+    async fn download_file(
+        plan: &DownloadPlan,
+        context: &DownloadContext,
+        dest_root: &Path,
+        progress_callback: Option<ProgressCallback>,
+    ) -> Result<PathBuf, DownloadError> {
+        let response = send_download_request(plan, context).await?;
+        check_content_type(plan, &response)?;
+        let total_bytes = response.content_length();
+        let dest = dest_root.join(&plan.destination);
+        if let Some(parent) = dest.parent() {
+            std::fs::create_dir_all(parent)?;
+        }
+        stream_to_file(
+            response,
+            &dest,
+            context.max_size,
+            &progress_callback,
+            total_bytes,
+        )
+        .await?;
+        Ok(dest)
     }
 
     fn base_url_from_server_url(server_url: &Url) -> String {
@@ -545,93 +456,6 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_download_file_atomic_replacement() {
-        let content = b"new ebook content";
-
-        let app = Router::new().route(
-            "/download/test.epub",
-            get(move || async { (StatusCode::OK, Body::from(content.to_vec())) }),
-        );
-        let server = TestServer::builder().http_transport().build(app);
-        let download_url = server.server_url("/download/test.epub").unwrap();
-        let base_url = base_url_from_server_url(&download_url);
-
-        let temp_dir = TempDir::new().unwrap();
-        let context = create_test_context(&base_url);
-
-        let existing_path = temp_dir.path().join("test.epub");
-        std::fs::write(&existing_path, "old content").unwrap();
-
-        let plan = make_test_plan(download_url, "test.epub", MEDIA_TYPE_EPUB);
-        let dest_root = temp_dir.path();
-
-        let result = download_file(&plan, &context, dest_root, None).await;
-        assert!(result.is_ok());
-
-        let downloaded_content = std::fs::read(existing_path).unwrap();
-        assert_eq!(downloaded_content, content);
-    }
-
-    #[tokio::test]
-    async fn test_download_file_no_leftover_part_files_on_failure() {
-        let app = Router::new().route(
-            "/download/test.epub",
-            get(|| async { (StatusCode::INTERNAL_SERVER_ERROR, Body::from("error")) }),
-        );
-        let server = TestServer::builder().http_transport().build(app);
-        let download_url = server.server_url("/download/test.epub").unwrap();
-        let base_url = base_url_from_server_url(&download_url);
-
-        let temp_dir = TempDir::new().unwrap();
-        let context = create_test_context(&base_url);
-
-        let plan = make_test_plan(download_url, "test.epub", MEDIA_TYPE_EPUB);
-        let dest_root = temp_dir.path();
-
-        let result = download_file(&plan, &context, dest_root, None).await;
-        assert!(result.is_err());
-
-        let part_files: Vec<_> = temp_dir
-            .path()
-            .read_dir()
-            .unwrap()
-            .filter_map(|e| e.ok())
-            .filter(|e| e.file_name().to_string_lossy().ends_with(".part"))
-            .collect();
-        assert!(part_files.is_empty(), "No .part files should remain");
-    }
-
-    #[tokio::test]
-    async fn test_download_file_preserves_existing_on_failure() {
-        let app = Router::new().route(
-            "/download/test.epub",
-            get(|| async { (StatusCode::INTERNAL_SERVER_ERROR, Body::from("error")) }),
-        );
-        let server = TestServer::builder().http_transport().build(app);
-        let download_url = server.server_url("/download/test.epub").unwrap();
-        let base_url = base_url_from_server_url(&download_url);
-
-        let temp_dir = TempDir::new().unwrap();
-        let context = create_test_context(&base_url);
-
-        let existing_path = temp_dir.path().join("test.epub");
-        let existing_content = b"original content";
-        std::fs::write(&existing_path, existing_content).unwrap();
-
-        let plan = make_test_plan(download_url, "test.epub", MEDIA_TYPE_EPUB);
-        let dest_root = temp_dir.path();
-
-        let result = download_file(&plan, &context, dest_root, None).await;
-        assert!(result.is_err());
-
-        let current_content = std::fs::read(&existing_path).unwrap();
-        assert_eq!(
-            current_content, existing_content,
-            "Existing file should be preserved"
-        );
-    }
-
-    #[tokio::test]
     async fn test_download_file_interrupted_body() {
         use std::time::Duration as StdDuration;
         use tokio::time::sleep;
@@ -679,18 +503,6 @@ mod tests {
             "application/epub+zip"
         ));
         assert!(is_accepted_content_type("text/html", ""));
-    }
-
-    #[test]
-    fn test_validate_and_join_path() {
-        let temp_dir = TempDir::new().unwrap();
-        let root = temp_dir.path().to_path_buf();
-        let canonical_root = std::fs::canonicalize(&root).unwrap();
-
-        let dest = PathBuf::from("book.epub");
-        let result = validate_and_join_path(&root, &dest);
-        assert!(result.is_ok());
-        assert!(result.unwrap().starts_with(&canonical_root));
     }
 
     #[tokio::test]
@@ -926,6 +738,7 @@ mod tests {
             matches!(result, Err(DownloadError::Network(_))),
             "expected a network timeout, got {result:?}"
         );
-        assert!(!temp_dir.path().join("slow.epub").exists());
+        // Removing the partial file is the installer's job; see
+        // install::tests (no_part_files_left).
     }
 }

@@ -1,5 +1,4 @@
 pub mod commands;
-pub mod core;
 pub mod credentials;
 pub mod error;
 pub mod offline;
