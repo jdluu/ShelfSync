@@ -175,9 +175,11 @@ describe("publication card download aria-labels", () => {
       <OpdsPublicationCard {...baseCardProps} downloadStatus="downloading" downloadProgress={45} />,
     );
 
-    expect(screen.getByRole("button", { name: "Downloading Dune 45%" })).not.toBeNull();
-    expect(screen.getByRole("progressbar", { name: "Downloading Dune" })).not.toBeNull();
-    expect(screen.queryByRole("option")).toBeNull();
+    const bar = screen.getByRole("progressbar", { name: "Downloading Dune" });
+    expect(bar.getAttribute("value")).toBe("45");
+    expect(screen.getByText("45%")).not.toBeNull();
+    expect(screen.getByRole("button", { name: "Cancel download of Dune" })).not.toBeNull();
+    expect(screen.queryByRole("button", { name: /^Download Dune/ })).toBeNull();
   });
 
   it("announces downloading state without a fake percentage when progress is unknown", () => {
@@ -189,7 +191,8 @@ describe("publication card download aria-labels", () => {
       />,
     );
 
-    expect(screen.getByRole("button", { name: "Downloading Dune" })).not.toBeNull();
+    const bar = screen.getByRole("progressbar", { name: "Downloading Dune" });
+    expect(bar.hasAttribute("value")).toBe(false);
     expect(screen.getByText("Downloading…")).not.toBeNull();
   });
 });
