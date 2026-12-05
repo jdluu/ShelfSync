@@ -10,8 +10,9 @@ import { notifyOpdsError } from "@/utils/notifyOpdsError";
 import { isMobile, isTauri } from "@/utils/tauri";
 import { LibraryBookCard } from "./LibraryBookCard";
 import { type LibraryBook, libraryBooks, matchesQuery } from "./libraryBooks";
+import { libraryQueryKey } from "./queryKeys";
 
-export const libraryQueryKey = ["library", "snapshot"] as const;
+export { libraryQueryKey };
 
 const SKELETON_KEYS = ["a", "b", "c", "d", "e", "f"];
 

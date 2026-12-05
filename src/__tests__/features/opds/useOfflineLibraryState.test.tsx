@@ -1,7 +1,8 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, renderHook, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { LibraryScreen } from "@/features/library/LibraryScreen";
 import { useOfflineLibraryState } from "@/features/opds/useOfflineLibraryState";
 import { offlineLibraryClient } from "@/services/offlineLibrary";
 import type {
@@ -23,6 +24,7 @@ vi.mock("@/services/offlineLibrary", () => ({
 
 vi.mock("@/utils/tauri", () => ({
   isTauri: vi.fn(() => true),
+  isMobile: vi.fn(() => false),
   safeInvoke: vi.fn().mockResolvedValue(null),
 }));
 
@@ -224,6 +226,46 @@ describe("useOfflineLibraryState", () => {
 
       expect(mockNotify).not.toHaveBeenCalled();
       expect(mockList).toHaveBeenCalledTimes(2);
+    });
+  });
+});
+
+describe("sharing the snapshot with the Library tab", () => {
+  it("drops the downloaded badge when the book is deleted from the Library tab", async () => {
+    const dune = {
+      ...baseRecord,
+      metadata_json: JSON.stringify({ title: "Dune", authors: ["Frank Herbert"] }),
+    };
+    mockList.mockResolvedValue({ ...snapshot, complete: [dune] });
+    mockDeleteContent.mockResolvedValue({ revision_id: 11, deleted_file: true });
+
+    const queryClient = new QueryClient();
+    let catalogState: ReturnType<typeof useOfflineLibraryState> | undefined;
+    const CatalogBadges = () => {
+      catalogState = useOfflineLibraryState({
+        connected: true,
+        catalogUrl: CATALOG_URL,
+        username: "alice",
+        password: "secret",
+      });
+      return null;
+    };
+    render(
+      <QueryClientProvider client={queryClient}>
+        <CatalogBadges />
+        <LibraryScreen />
+      </QueryClientProvider>,
+    );
+    await waitFor(() => {
+      expect(catalogState?.libraryInfoByPublicationId["book-1"]?.primary?.revision_id).toBe(11);
+    });
+
+    mockList.mockResolvedValue({ ...snapshot, complete: [] });
+    fireEvent.click(await screen.findByRole("button", { name: "Delete Dune from this device" }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirm deleting Dune from this device" }));
+
+    await waitFor(() => {
+      expect(catalogState?.libraryInfoByPublicationId["book-1"]).toBeUndefined();
     });
   });
 });
