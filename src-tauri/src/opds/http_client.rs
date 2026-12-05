@@ -91,7 +91,11 @@ impl OpdsClient {
                 }
             })?;
 
-        self.handle_response(response).await
+        // Relative hrefs resolve against the final URL, after any redirect.
+        let base = response.url().clone();
+        let mut catalog = self.handle_response(response).await?;
+        catalog.resolve_hrefs(&base);
+        Ok(catalog)
     }
 
     fn build_headers(&self, url: &Url) -> HeaderMap {
@@ -195,6 +199,7 @@ impl From<ClientPagination> for Pagination {
             size: p.size,
             total: None,
             next: None,
+            previous: None,
         }
     }
 }

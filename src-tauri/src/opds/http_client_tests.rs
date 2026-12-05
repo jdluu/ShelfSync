@@ -36,6 +36,29 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn fetched_feeds_carry_absolute_links() {
+        let feed = include_str!("../../test/fixtures/opds/navigation_feed.xml");
+        let app = Router::new().route(
+            "/opds",
+            get(move || async { (StatusCode::OK, feed.to_string()) }),
+        );
+        let server = TestServer::builder().http_transport().build(app);
+        let url = server.server_url("/opds").unwrap();
+
+        let client = OpdsClient::new(make_test_config(url.as_str(), "", String::new())).unwrap();
+        let catalog = client.fetch_catalog().await.unwrap();
+
+        assert_eq!(
+            catalog.navigation[0].href,
+            url.join("/opds/new").unwrap().to_string()
+        );
+        assert_eq!(
+            catalog.publications[0].links[0].href,
+            url.join("/books/1.epub").unwrap().to_string()
+        );
+    }
+
+    #[tokio::test]
     async fn test_auth_header_sent() {
         use axum::body::Body;
         use axum::middleware::from_fn;

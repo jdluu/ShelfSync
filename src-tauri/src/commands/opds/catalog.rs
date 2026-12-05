@@ -10,6 +10,7 @@ pub async fn fetch_opds_catalog(
     password: String,
     page: Option<u32>,
     page_size: Option<u32>,
+    feed_url: Option<String>,
 ) -> Result<Catalog, AppError> {
     let parsed_url = Url::parse(&url)
         .map_err(|_| AppError::OpdsTransport("Invalid URL: unable to parse".to_string()))?;
@@ -29,6 +30,13 @@ pub async fn fetch_opds_catalog(
     let config = CatalogConfig::new("opds", parsed_url, username, password)?;
 
     let client = OpdsClient::new(config)?;
+
+    // A feed reached by following a link (navigation, next/previous, search).
+    // `fetch_feed` refuses other origins, so the catalog's credentials are
+    // never sent to a host the user did not connect to.
+    if let Some(feed_url) = feed_url {
+        return Ok(client.fetch_feed(&feed_url).await?);
+    }
 
     if page.is_none() && page_size.is_none() {
         let catalog = client.fetch_catalog().await?;
@@ -91,6 +99,7 @@ mod tests {
             "testpass".to_string(),
             None,
             None,
+            None,
         )
         .await;
 
@@ -102,11 +111,56 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn follows_a_feed_link_on_the_catalog_origin() {
+        let app = Router::new()
+            .route("/opds", get(|| async { (StatusCode::OK, make_opds_feed()) }))
+            .route(
+                "/opds/new",
+                get(|| async {
+                    (
+                        StatusCode::OK,
+                        r#"<feed xmlns="http://www.w3.org/2005/Atom"><title>New Releases</title></feed>"#,
+                    )
+                }),
+            );
+        let server = TestServer::builder().http_transport().build(app);
+        let root = server.server_url("/opds").unwrap();
+        let feed = server.server_url("/opds/new").unwrap();
+
+        let catalog = fetch_opds_catalog(
+            root.to_string(),
+            String::new(),
+            String::new(),
+            None,
+            None,
+            Some(feed.to_string()),
+        )
+        .await
+        .unwrap();
+        assert_eq!(catalog.title, "New Releases");
+    }
+
+    #[tokio::test]
+    async fn refuses_a_feed_link_on_another_origin() {
+        let result = fetch_opds_catalog(
+            "https://books.example.com/opds".to_string(),
+            "alice".to_string(),
+            "secret".to_string(),
+            None,
+            None,
+            Some("https://elsewhere.example.net/opds".to_string()),
+        )
+        .await;
+        assert!(result.is_err());
+    }
+
+    #[tokio::test]
     async fn test_fetch_opds_catalog_invalid_url_scheme() {
         let result = fetch_opds_catalog(
             "ftp://example.com/opds".to_string(),
             "user".to_string(),
             "pass".to_string(),
+            None,
             None,
             None,
         )
@@ -126,6 +180,7 @@ mod tests {
             "https://user:pass@example.com/opds".to_string(),
             "user".to_string(),
             "pass".to_string(),
+            None,
             None,
             None,
         )
@@ -156,6 +211,7 @@ mod tests {
             "pass".to_string(),
             Some(0),
             Some(200),
+            None,
         )
         .await;
 
@@ -174,6 +230,7 @@ mod tests {
             "badpass".to_string(),
             None,
             None,
+            None,
         )
         .await;
 
@@ -190,6 +247,7 @@ mod tests {
             url.to_string(),
             "user".to_string(),
             "pass".to_string(),
+            None,
             None,
             None,
         )
@@ -245,6 +303,7 @@ mod tests {
             "pass".to_string(),
             Some(2),
             None,
+            None,
         )
         .await;
 
@@ -285,6 +344,7 @@ mod tests {
             url.to_string(),
             "user".to_string(),
             "pass".to_string(),
+            None,
             None,
             None,
         )

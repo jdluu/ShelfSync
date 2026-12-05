@@ -4,7 +4,8 @@
     "username": "",
     "password": "",
     "page": 2,
-    "page_size": 20
+    "page_size": 20,
+    "feed_url": "https://example.com/opds/new"
   },
   "download_opds_publication": {
     "catalog_url": "not a url",

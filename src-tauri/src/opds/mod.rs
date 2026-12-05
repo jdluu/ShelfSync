@@ -47,8 +47,49 @@ pub struct Catalog {
     pub updated: Option<String>,
     pub authors: Vec<String>,
     pub links: Vec<NavigationLink>,
+    /// Entries that lead to another feed (OPDS navigation feeds).
+    #[serde(default)]
+    pub navigation: Vec<NavigationEntry>,
     pub publications: Vec<Publication>,
     pub pagination: Option<Pagination>,
+}
+
+impl Catalog {
+    /// Resolves every href against the URL the feed was fetched from, so the
+    /// frontend and the downloader only ever see absolute URLs.
+    pub fn resolve_hrefs(&mut self, base: &url::Url) {
+        let resolve = |href: &mut String| {
+            if let Ok(absolute) = base.join(href) {
+                *href = absolute.to_string();
+            }
+        };
+        self.links.iter_mut().for_each(|l| resolve(&mut l.href));
+        self.navigation
+            .iter_mut()
+            .for_each(|n| resolve(&mut n.href));
+        for publication in &mut self.publications {
+            publication
+                .links
+                .iter_mut()
+                .for_each(|a| resolve(&mut a.href));
+            if let Some(cover) = publication.representative.as_mut() {
+                resolve(&mut cover.href);
+            }
+        }
+        if let Some(pagination) = self.pagination.as_mut() {
+            pagination.next.as_mut().map(resolve);
+            pagination.previous.as_mut().map(resolve);
+        }
+    }
+}
+
+/// An entry of a navigation feed: a titled link to another OPDS feed.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct NavigationEntry {
+    pub id: String,
+    pub title: String,
+    pub href: String,
+    pub summary: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
@@ -118,6 +159,8 @@ pub struct Pagination {
     pub size: u32,
     pub total: Option<u32>,
     pub next: Option<String>,
+    #[serde(default)]
+    pub previous: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -193,6 +236,7 @@ mod tests {
                 title: Some("self".to_string()),
                 r#type: Some("application/atom+xml".to_string()),
             }],
+            navigation: vec![],
             publications: vec![],
             pagination: None,
         };
@@ -259,6 +303,7 @@ mod tests {
             size: 50,
             total: Some(150),
             next: Some("/catalog?page=3".to_string()),
+            previous: None,
         };
         assert_eq!(pagination.page, 2);
         assert_eq!(pagination.size, 50);

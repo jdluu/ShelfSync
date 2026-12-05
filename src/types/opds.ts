@@ -59,6 +59,15 @@ export interface Pagination {
   size: number;
   total?: number | null;
   next?: string | null;
+  previous?: string | null;
+}
+
+/** An entry of a navigation feed: a titled link to another OPDS feed. */
+export interface NavigationEntry {
+  id: string;
+  title: string;
+  href: string;
+  summary?: string | null;
 }
 
 export interface Catalog {
@@ -66,6 +75,7 @@ export interface Catalog {
   updated?: string | null;
   authors: string[];
   links: NavigationLink[];
+  navigation?: NavigationEntry[];
   publications: Publication[];
   pagination?: Pagination | null;
 }
@@ -76,6 +86,8 @@ export interface FetchOpdsCatalogParams {
   password: string;
   page?: number | null;
   page_size?: number | null;
+  /** A feed reached by following a link; must share the catalog's origin. */
+  feed_url?: string | null;
 }
 
 export type MediaType = "application/epub+zip" | "application/pdf" | string;

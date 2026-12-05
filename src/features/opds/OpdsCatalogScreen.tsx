@@ -36,6 +36,10 @@ interface OpdsCatalogScreenProps {
   error: string | null;
   page: number;
   onPageChange: (page: number) => void;
+  /** Titles of the feeds followed from the catalog root (the root first). */
+  trail?: string[];
+  onNavigateTo?: (index: number) => void;
+  onOpenFeed?: (href: string, title: string) => void;
   /** Re-requests the current catalog page after a load error. */
   onRetry?: () => void;
   downloadStatuses?: Record<string, DownloadStatus>;
@@ -79,6 +83,9 @@ export const OpdsCatalogScreen: React.FC<OpdsCatalogScreenProps> = ({
   onRetry,
   page,
   onPageChange,
+  trail,
+  onNavigateTo,
+  onOpenFeed,
   downloadStatuses = {},
   downloadErrors = {},
   downloadLocalPaths = {},
@@ -322,6 +329,9 @@ export const OpdsCatalogScreen: React.FC<OpdsCatalogScreenProps> = ({
               onRetry={onRetry}
               page={page}
               onPageChange={onPageChange}
+              trail={trail}
+              onNavigateTo={onNavigateTo}
+              onOpenFeed={onOpenFeed}
               downloadConfig={{
                 catalogUrl: url.trim(),
                 transientUsername: username,

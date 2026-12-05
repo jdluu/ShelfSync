@@ -1,4 +1,4 @@
-import { Book, RefreshCw } from "lucide-react";
+import { Book, ChevronRight, FolderOpen, RefreshCw } from "lucide-react";
 import type React from "react";
 import { useMemo } from "react";
 import { Button } from "@/components/ui/Button";
@@ -24,6 +24,11 @@ interface OpdsCatalogViewProps {
   page: number;
   onPageChange: (page: number) => void;
   onRetry?: () => void;
+  /** Titles of the feeds followed from the catalog root (the root first). */
+  trail?: string[];
+  onNavigateTo?: (index: number) => void;
+  /** Opens a linked feed inside the app; without it feed links are not shown. */
+  onOpenFeed?: (href: string, title: string) => void;
   downloadConfig?: {
     catalogUrl: string;
     transientUsername?: string;
@@ -53,6 +58,30 @@ interface OpdsCatalogViewProps {
  * Number of pages, when it can be known. OPDS `totalResults` counts entries,
  * not pages. A page with no `next` link is the last one.
  */
+/** Links that describe the feed itself or its paging, not places to go. */
+const NON_DESTINATION_RELS = new Set([
+  "self",
+  "start",
+  "up",
+  "next",
+  "previous",
+  "prev",
+  "first",
+  "last",
+  "search",
+  "alternate",
+]);
+
+/** Feed-level links worth offering as destinations (e.g. "Popular", "New"). */
+export function feedDestinations(links: NavigationLink[]): NavigationLink[] {
+  return links.filter((link) => {
+    const type = (link.type ?? "").toLowerCase();
+    const isFeed =
+      type.startsWith("application/atom+xml") || type.startsWith("application/opds+json");
+    return isFeed && !type.includes("type=entry") && !NON_DESTINATION_RELS.has(link.rel ?? "");
+  });
+}
+
 export function catalogPageCount(
   pagination: Pagination | null | undefined,
   page: number,
@@ -71,6 +100,9 @@ export const OpdsCatalogView: React.FC<OpdsCatalogViewProps> = ({
   page,
   onPageChange,
   onRetry,
+  trail = [],
+  onNavigateTo,
+  onOpenFeed,
   downloadConfig,
   onDownload,
   onCancelDownload,
@@ -85,9 +117,8 @@ export const OpdsCatalogView: React.FC<OpdsCatalogViewProps> = ({
 }) => {
   const isLoading = loading && !catalog;
 
-  const navigationLinks = useMemo(() => {
-    return (catalog?.links ?? []).filter((link) => link.rel !== "self");
-  }, [catalog]);
+  const destinations = useMemo(() => feedDestinations(catalog?.links ?? []), [catalog]);
+  const navigation = catalog?.navigation ?? [];
 
   const loadingKeys = useMemo(() => {
     return Array.from({ length: 6 }, (_, i) => `load-${i}`);
@@ -145,6 +176,25 @@ export const OpdsCatalogView: React.FC<OpdsCatalogViewProps> = ({
   return (
     <div className="flex flex-col gap-6">
       <header className="flex flex-col gap-1 border-b border-base-300 pb-4">
+        {trail.length > 1 && onNavigateTo && (
+          <nav aria-label="Breadcrumb">
+            <ol className="flex flex-wrap items-center gap-1 text-sm text-base-content/70">
+              {trail.slice(0, -1).map((title, index) => (
+                // biome-ignore lint/suspicious/noArrayIndexKey: the trail position is the identity
+                <li key={index} className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    className="link link-hover"
+                    onClick={() => onNavigateTo(index)}
+                  >
+                    {title}
+                  </button>
+                  <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
+                </li>
+              ))}
+            </ol>
+          </nav>
+        )}
         <h2 className="text-2xl font-bold">{catalog.title}</h2>
         {catalog.updated && (
           <p className="text-sm text-base-content/70">
@@ -154,12 +204,17 @@ export const OpdsCatalogView: React.FC<OpdsCatalogViewProps> = ({
         {catalog.authors && catalog.authors.length > 0 && (
           <p className="text-sm text-base-content/70">By: {catalog.authors.join(", ")}</p>
         )}
-        {catalog.links && catalog.links.length > 0 && (
-          <nav className="flex flex-wrap gap-2 mt-2" aria-label="Catalog navigation">
-            {navigationLinks.map((link: NavigationLink) => (
-              <a key={link.href} href={link.href} className="btn btn-xs btn-ghost btn-secondary">
-                {link.title || link.rel || link.href}
-              </a>
+        {onOpenFeed && destinations.length > 0 && (
+          <nav className="flex flex-wrap gap-2 mt-2" aria-label="Catalog sections">
+            {destinations.map((link) => (
+              <Button
+                key={link.href}
+                variant="ghost"
+                size="sm"
+                onClick={() => onOpenFeed(link.href, link.title || "Section")}
+              >
+                {link.title || link.rel || "Section"}
+              </Button>
             ))}
           </nav>
         )}
@@ -175,48 +230,76 @@ export const OpdsCatalogView: React.FC<OpdsCatalogViewProps> = ({
         </div>
       )}
 
-      <section aria-label="Publications">
-        {catalog.publications.length === 0 ? (
-          <EmptyState
-            icon={Book}
-            title="No Publications Found"
-            description="This catalog has no publications available on this page."
-          />
-        ) : (
-          <div className={PUBLICATION_GRID}>
-            {catalog.publications.map((publication) => {
-              const pubDownloadStatus = downloadStatuses[publication.id] ?? "idle";
-              const pubDownloadError = downloadErrors[publication.id] ?? null;
-              const pubDownloadPath = downloadLocalPaths[publication.id] ?? null;
-              const pubDownloadProgress = downloadProgress[publication.id] ?? null;
+      {navigation.length > 0 && onOpenFeed && (
+        <nav aria-label="Browse">
+          <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 list-none p-0">
+            {navigation.map((entry) => (
+              <li key={entry.id}>
+                <button
+                  type="button"
+                  onClick={() => onOpenFeed(entry.href, entry.title)}
+                  className="w-full h-full text-left flex items-start gap-3 rounded-xl border border-base-300 bg-base-200 p-4 hover:border-primary/40 transition-[border-color] duration-200"
+                >
+                  <FolderOpen className="w-5 h-5 mt-0.5 shrink-0 text-primary" aria-hidden="true" />
+                  <span className="flex flex-col gap-0.5 min-w-0">
+                    <span className="font-display font-semibold">{entry.title}</span>
+                    {entry.summary && (
+                      <span className="text-xs text-base-content/70 line-clamp-2">
+                        {entry.summary}
+                      </span>
+                    )}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      )}
 
-              return (
-                <OpdsPublicationCard
-                  key={publication.id}
-                  publication={publication}
-                  catalogUrl={downloadConfig?.catalogUrl}
-                  transientUsername={downloadConfig?.transientUsername}
-                  transientPassword={downloadConfig?.transientPassword}
-                  onDownload={hasDownloadProps ? onDownload : undefined}
-                  onCancelDownload={
-                    onCancelDownload ? () => onCancelDownload(publication.id) : undefined
-                  }
-                  downloadStatus={pubDownloadStatus}
-                  downloadProgress={pubDownloadProgress}
-                  downloadLocalPath={pubDownloadPath}
-                  downloadErrorMessage={pubDownloadError}
-                  libraryInfo={libraryInfoByPublicationId[publication.id] ?? null}
-                  deletingRevisionId={deletingRevisionId}
-                  onDeleteLocal={
-                    onDeleteLocal ? (record) => onDeleteLocal(publication.id, record) : undefined
-                  }
-                  onViewDetails={onViewDetails}
-                />
-              );
-            })}
-          </div>
-        )}
-      </section>
+      {(catalog.publications.length > 0 || navigation.length === 0) && (
+        <section aria-label="Publications">
+          {catalog.publications.length === 0 ? (
+            <EmptyState
+              icon={Book}
+              title="No Publications Found"
+              description="This catalog has no publications available on this page."
+            />
+          ) : (
+            <div className={PUBLICATION_GRID}>
+              {catalog.publications.map((publication) => {
+                const pubDownloadStatus = downloadStatuses[publication.id] ?? "idle";
+                const pubDownloadError = downloadErrors[publication.id] ?? null;
+                const pubDownloadPath = downloadLocalPaths[publication.id] ?? null;
+                const pubDownloadProgress = downloadProgress[publication.id] ?? null;
+
+                return (
+                  <OpdsPublicationCard
+                    key={publication.id}
+                    publication={publication}
+                    catalogUrl={downloadConfig?.catalogUrl}
+                    transientUsername={downloadConfig?.transientUsername}
+                    transientPassword={downloadConfig?.transientPassword}
+                    onDownload={hasDownloadProps ? onDownload : undefined}
+                    onCancelDownload={
+                      onCancelDownload ? () => onCancelDownload(publication.id) : undefined
+                    }
+                    downloadStatus={pubDownloadStatus}
+                    downloadProgress={pubDownloadProgress}
+                    downloadLocalPath={pubDownloadPath}
+                    downloadErrorMessage={pubDownloadError}
+                    libraryInfo={libraryInfoByPublicationId[publication.id] ?? null}
+                    deletingRevisionId={deletingRevisionId}
+                    onDeleteLocal={
+                      onDeleteLocal ? (record) => onDeleteLocal(publication.id, record) : undefined
+                    }
+                    onViewDetails={onViewDetails}
+                  />
+                );
+              })}
+            </div>
+          )}
+        </section>
+      )}
 
       {catalog.pagination && (
         <nav className="flex justify-center gap-2" aria-label="Pagination">
