@@ -364,29 +364,6 @@ describe("OpdsCatalogView", () => {
 
       expect(screen.getByText("Dune #2")).not.toBeNull();
     });
-
-    it("renders publication description", () => {
-      const catalog = createMockCatalog({
-        publications: [
-          createMockPublication({
-            title: "Book with Description",
-            descriptions: ["A gripping tale of interstellar politics.", "More details here."],
-          }),
-        ],
-      });
-      render(
-        <OpdsCatalogView
-          catalog={catalog}
-          loading={false}
-          error={null}
-          page={1}
-          onPageChange={vi.fn()}
-        />,
-      );
-
-      const elements = screen.getAllByText(/gripping tale of interstellar politics/);
-      expect(elements.length).toBeGreaterThan(0);
-    });
   });
 
   describe("multiple acquisition formats", () => {

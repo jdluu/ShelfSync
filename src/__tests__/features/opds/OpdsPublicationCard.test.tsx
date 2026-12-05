@@ -66,7 +66,7 @@ describe("OpdsPublicationCard", () => {
     expect(screen.getByText("Trilogy")).not.toBeNull();
   });
 
-  it("renders description", () => {
+  it("leaves the description to the details view so the cover grid stays compact", () => {
     render(
       <OpdsPublicationCard
         publication={createMockPublication({
@@ -76,7 +76,25 @@ describe("OpdsPublicationCard", () => {
       />,
     );
 
-    expect(screen.getByText("This is a detailed description of the book.")).not.toBeNull();
+    expect(screen.queryByText("This is a detailed description of the book.")).toBeNull();
+  });
+
+  it("draws download progress across the cover", () => {
+    render(
+      <OpdsPublicationCard
+        publication={createMockPublication({
+          title: "Dune",
+          representative: { href: "https://example.com/dune.jpg" },
+        })}
+        downloadStatus="downloading"
+        downloadProgress={42}
+      />,
+    );
+
+    const cover = screen.getByAltText("Cover of Dune").parentElement as HTMLElement;
+    const progress = screen.getByRole("progressbar", { name: "Downloading Dune" });
+    expect(cover.contains(progress)).toBe(true);
+    expect(progress.getAttribute("value")).toBe("42");
   });
 
   it("renders acquisition formats as badges", () => {

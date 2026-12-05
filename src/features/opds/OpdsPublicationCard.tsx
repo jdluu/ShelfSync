@@ -98,7 +98,7 @@ export const OpdsPublicationCard: React.FC<OpdsPublicationCardProps> = ({
 
   return (
     <article
-      className="card bg-base-200 border border-base-300 hover:border-primary/40 hover:shadow-lg transition-all duration-200 cursor-pointer"
+      className="card bg-base-200 border border-base-300 hover:border-primary/40 hover:shadow-lg transition-[border-color,box-shadow] duration-200 cursor-pointer overflow-hidden"
       aria-labelledby={`pub-title-${publication.id}`}
       onClick={() => onViewDetails?.(publication)}
       onKeyDown={(e) => {
@@ -110,48 +110,54 @@ export const OpdsPublicationCard: React.FC<OpdsPublicationCardProps> = ({
       tabIndex={0}
       aria-label={`View details for ${publication.title}`}
     >
-      <div className="card-body p-4 flex flex-col gap-2">
-        <div className="flex items-start gap-4">
-          <div className="w-20 h-28 bg-base-300 rounded-lg shadow-sm flex items-center justify-center flex-shrink-0 overflow-hidden">
-            {hasCover ? (
-              <img
-                src={publication.representative?.href}
-                alt={`Cover of ${publication.title}`}
-                className="w-full h-full object-cover"
-                onError={(e) => {
-                  (e.currentTarget as HTMLImageElement).style.display = "none";
-                }}
-              />
-            ) : (
-              <BookIcon className="w-8 h-8 text-base-content/70" aria-hidden="true" />
-            )}
-          </div>
-          <div className="flex flex-col gap-1 flex-1 min-w-0">
-            <h3
-              id={`pub-title-${publication.id}`}
-              className="font-display text-base font-semibold text-base-content leading-snug line-clamp-2"
-              title={publication.title}
+      <div className="relative aspect-[2/3] w-full bg-base-300 flex items-center justify-center overflow-hidden rounded-t-xl">
+        {hasCover ? (
+          <img
+            src={publication.representative?.href}
+            alt={`Cover of ${publication.title}`}
+            loading="lazy"
+            className="absolute inset-0 w-full h-full object-cover"
+            onError={(e) => {
+              (e.currentTarget as HTMLImageElement).style.display = "none";
+            }}
+          />
+        ) : null}
+        <BookIcon className="w-10 h-10 text-base-content/70" aria-hidden="true" />
+        {status === "downloading" && (
+          <progress
+            className="progress progress-primary absolute inset-x-0 bottom-0 h-1.5 w-full rounded-none"
+            max={100}
+            value={typeof progress === "number" ? progress : undefined}
+            aria-label={`Downloading ${publication.title}`}
+          />
+        )}
+      </div>
+      <div className="card-body p-3 flex flex-col gap-2">
+        <div className="flex flex-col gap-0.5 min-w-0">
+          <h3
+            id={`pub-title-${publication.id}`}
+            className="font-display text-sm font-semibold text-base-content leading-snug line-clamp-2"
+            title={publication.title}
+          >
+            {publication.title}
+          </h3>
+          {publication.authors && publication.authors.length > 0 && (
+            <p
+              className="text-xs text-base-content/70 truncate"
+              title={publication.authors.join(", ")}
             >
-              {publication.title}
-            </h3>
-            {publication.authors && publication.authors.length > 0 && (
-              <p
-                className="text-xs text-base-content/70 truncate"
-                title={publication.authors.join(", ")}
-              >
-                {publication.authors.join(", ")}
-              </p>
-            )}
-            {publication.series && (
-              <p
-                className="text-xs text-secondary truncate"
-                title={`${publication.series.name}${publication.series.index ? ` #${publication.series.index}` : ""}`}
-              >
-                {publication.series.name}
-                {publication.series.index ? ` #${publication.series.index}` : ""}
-              </p>
-            )}
-          </div>
+              {publication.authors.join(", ")}
+            </p>
+          )}
+          {publication.series && (
+            <p
+              className="text-xs text-secondary truncate"
+              title={`${publication.series.name}${publication.series.index ? ` #${publication.series.index}` : ""}`}
+            >
+              {publication.series.name}
+              {publication.series.index ? ` #${publication.series.index}` : ""}
+            </p>
+          )}
           {status !== "idle" && <span className="sr-only">Download status: {status}</span>}
         </div>
 
@@ -197,12 +203,6 @@ export const OpdsPublicationCard: React.FC<OpdsPublicationCardProps> = ({
             )}
             {status === "downloading" && (
               <div className="flex flex-col gap-1">
-                <progress
-                  className="progress progress-primary w-full"
-                  max={100}
-                  value={typeof progress === "number" ? progress : undefined}
-                  aria-label={`Downloading ${publication.title}`}
-                />
                 <div className="flex items-center justify-between">
                   <p className="text-xs text-base-content/70">
                     {typeof progress === "number" ? `${progress}%` : "Downloading…"}
@@ -311,15 +311,6 @@ export const OpdsPublicationCard: React.FC<OpdsPublicationCardProps> = ({
               </Button>
             )}
           </section>
-        )}
-
-        {publication.descriptions && publication.descriptions.length > 0 && (
-          <p
-            className="text-xs text-base-content/70 line-clamp-2 mt-1"
-            title={publication.descriptions.join(" ")}
-          >
-            {publication.descriptions.join(" ")}
-          </p>
         )}
       </div>
     </article>
