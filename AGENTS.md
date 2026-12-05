@@ -24,7 +24,7 @@ Non-login shells miss the toolchain: `export PATH="$HOME/.local/bin:$HOME/.local
 | Rust clippy (CI) | `cargo clippy --manifest-path src-tauri/Cargo.toml --locked -- -D warnings` |
 | Rust tests (CI) | `cargo test --locked --manifest-path src-tauri/Cargo.toml` |
 | Rust one module | `cargo test --manifest-path src-tauri/Cargo.toml --lib credentials` |
-| E2E (local only) | `pnpm test:e2e` (boots `tauri dev` + Playwright) |
+| E2E (CI) | `pnpm test:e2e` (Playwright + Chromium against `e2e/app/fakeBackend.ts`; first run `pnpm exec playwright install chromium`) |
 | Android APK | `pnpm build:android` (needs `ANDROID_NDK_HOME`) |
 | Signing secrets | `pnpm secrets:fetch` |
 
@@ -106,7 +106,8 @@ src-tauri/src/
   opds/                         parser, transport, http_client, acquisition, verify, downloader/, install/
   persist/, offline/            provider-scoped identity + job states; refresh reconciliation
   credentials/                  Cipher/Store traits; Android JNI impl
-src-tauri/test/fixtures/opds/   XML fixtures; e2e/ Playwright (local only)
+src-tauri/test/fixtures/opds/   XML fixtures
+e2e/                            Playwright specs; e2e/app/ boots the real UI on a scripted IPC backend
 scripts/sync-secrets.js         Infisical -> keystore.properties
 screenshots/                    README images, referenced relatively from README.md
 ```
@@ -147,6 +148,9 @@ A bare `vi.fn()` resolves `undefined`; a component awaiting it and reading `.len
 the suite reports green, and vitest exits non-zero. Rust tests are hermetic: HTTP behavior is
 tested against in-process `axum` servers, and `opds/live_grimmory_tests.rs` (misleadingly named)
 parses a committed fixture.
+
+End-to-end specs in `e2e/` run the real UI against `e2e/app/fakeBackend.ts`. A command the fake
+does not answer fails the spec, so a new IPC command needs a case there too.
 
 When a test fails, decide whether the logic or the test is wrong before changing either. A test
 that only restates the implementation (class names, call counts with no observable effect) is

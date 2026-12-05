@@ -17,9 +17,7 @@
     "lint": "biome lint .",
     "format": "biome format --write .",
     "check": "biome check --write .",
-    "test:e2e": "run-p --race test:e2e:dev test:e2e:run",
-    "test:e2e:dev": "cross-env WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=\"--remote-debugging-port=1422\" tauri dev",
-    "test:e2e:run": "wait-on tcp:1422 -t 60000 && playwright test"
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@fontsource-variable/outfit": "^5.3.0",
@@ -50,14 +48,11 @@
     "@types/react": "^19.2.14",
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^6.1.2",
-    "cross-env": "^10.1.0",
     "daisyui": "^5.5.19",
     "jsdom": "^29.0.1",
-    "npm-run-all2": "^8.0.4",
     "tailwindcss": "^4.2.2",
     "typescript": "~5.9.3",
     "vite": "^8.3.4",
-    "vitest": "^4.1.0",
-    "wait-on": "^9.5.1"
+    "vitest": "^4.1.0"
   }
 }
