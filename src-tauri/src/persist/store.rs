@@ -27,7 +27,9 @@ impl LibraryStore {
         let config = deadpool_sqlite::Config::new(path);
         let pool = config
             .builder(deadpool_sqlite::Runtime::Tokio1)
-            .map_err(|e| PersistError::Pool(e.to_string()))?
+            // `ConfigError` is `Infallible`; matching on it keeps this compile-checked
+            // if deadpool ever makes building the config fallible.
+            .unwrap_or_else(|never| match never {})
             .build()
             .map_err(|e| PersistError::Pool(e.to_string()))?;
         let store = Self {
