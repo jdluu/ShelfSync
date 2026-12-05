@@ -3,8 +3,8 @@ use super::transport::sanitize_error_message;
 use crate::commands::offline::OfflineLibraryState;
 use crate::error::AppError;
 use crate::opds::{
-    download_verified, InstallError, ProgressCallback, Publication, VerifiedDownloadRequest,
-    OPDS_PROVIDER,
+    download_verified, throttled, InstallError, ProgressCallback, Publication,
+    VerifiedDownloadRequest, OPDS_PROVIDER, PROGRESS_INTERVAL,
 };
 use crate::persist::LibraryStore;
 use serde::Serialize;
@@ -163,8 +163,8 @@ pub async fn download_opds_publication(
 
     let app_for_progress = app.clone();
     let publication_for_progress = publication.clone();
-    let progress_callback: Option<ProgressCallback> =
-        Some(Box::new(move |bytes_received, total_bytes| {
+    let progress_callback: Option<ProgressCallback> = Some(throttled(
+        Box::new(move |bytes_received, total_bytes| {
             let status = if bytes_received > 0 {
                 DownloadStatus::Downloading
             } else {
@@ -179,7 +179,9 @@ pub async fn download_opds_publication(
                     status,
                 ),
             );
-        }));
+        }),
+        PROGRESS_INTERVAL,
+    ));
 
     let result = run_recorded_download(
         &store,

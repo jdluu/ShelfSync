@@ -11,7 +11,7 @@ use uuid::Uuid;
 mod progress;
 mod verify;
 
-pub use progress::ProgressCallback;
+pub use progress::{throttled, ProgressCallback, PROGRESS_INTERVAL};
 
 /// How long to wait for the server to accept the connection.
 pub const DOWNLOAD_CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
