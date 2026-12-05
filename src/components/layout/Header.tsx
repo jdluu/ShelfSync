@@ -21,7 +21,7 @@ export const Header: React.FC<HeaderProps> = ({ title, actions }) => {
         <div className="flex items-center gap-2 sm:gap-4">
           <div className="flex items-center gap-2.5">
             <BrandLogo size="md" className="shrink-0" />
-            <span className="font-display text-xl sm:text-2xl font-semibold tracking-tight hidden xs:block">
+            <span className="font-display text-xl sm:text-2xl font-semibold tracking-tight">
               ShelfSync
             </span>
           </div>

@@ -18,7 +18,7 @@ function InitializingView() {
       }}
     >
       <div className="flex flex-col items-center gap-6 animate-in fade-in duration-500">
-        <BrandLogo size="xl" />
+        <BrandLogo size="xl" title="ShelfSync" />
         <div className="flex flex-col items-center gap-2">
           <span className="loading loading-spinner loading-sm text-primary" />
           <p className="text-xs font-medium text-base-content/70 tracking-widest uppercase">
