@@ -1,7 +1,7 @@
 use std::io::Read;
 use std::path::Path;
 
-use crate::opds::acquisition::MEDIA_TYPE_EPUB;
+use crate::opds::acquisition::{MEDIA_TYPE_EPUB, MEDIA_TYPE_PDF};
 use crate::opds::errors::DownloadError;
 
 pub fn validate_epub_zip(path: &Path) -> Result<(), DownloadError> {
@@ -27,6 +27,33 @@ pub fn validate_epub_zip(path: &Path) -> Result<(), DownloadError> {
         )));
     }
     Ok(())
+}
+
+/// PDF readers accept the `%PDF-` header anywhere in the first 1024 bytes.
+const PDF_HEADER_WINDOW: usize = 1024;
+
+pub fn validate_pdf_header(path: &Path) -> Result<(), DownloadError> {
+    let mut file = std::fs::File::open(path)?;
+    let mut head = Vec::with_capacity(PDF_HEADER_WINDOW);
+    file.by_ref()
+        .take(PDF_HEADER_WINDOW as u64)
+        .read_to_end(&mut head)?;
+    if head.windows(5).any(|w| w == b"%PDF-") {
+        Ok(())
+    } else {
+        Err(DownloadError::InvalidPdf(
+            "missing %PDF- header".to_string(),
+        ))
+    }
+}
+
+/// Checks that a downloaded file is structurally what its media type says.
+pub fn validate_downloaded_content(path: &Path, media_type: &str) -> Result<(), DownloadError> {
+    match media_type {
+        MEDIA_TYPE_EPUB => validate_epub_zip(path),
+        MEDIA_TYPE_PDF => validate_pdf_header(path),
+        _ => Ok(()),
+    }
 }
 
 #[cfg(test)]
@@ -59,6 +86,21 @@ mod tests {
         assert!(matches!(
             validate_epub_zip(&bad_zip),
             Err(DownloadError::InvalidZip(_))
+        ));
+    }
+
+    #[test]
+    fn pdf_validation_accepts_a_pdf_header_and_rejects_other_bytes() {
+        let dir = tempdir().unwrap();
+        let pdf = dir.path().join("book.pdf");
+        std::fs::write(&pdf, b"\n%PDF-1.7\n%\xe2\xe3\n1 0 obj").unwrap();
+        assert!(validate_downloaded_content(&pdf, MEDIA_TYPE_PDF).is_ok());
+
+        let html = dir.path().join("login.pdf");
+        std::fs::write(&html, b"<html>Please sign in</html>").unwrap();
+        assert!(matches!(
+            validate_downloaded_content(&html, MEDIA_TYPE_PDF),
+            Err(DownloadError::InvalidPdf(_))
         ));
     }
 

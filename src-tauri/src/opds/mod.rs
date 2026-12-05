@@ -26,8 +26,9 @@ pub use downloader::{
 pub use errors::{AcquisitionError, DownloadError, OpdsTransportError};
 pub use http_client::{ClientPagination, OpdsClient};
 pub use install::{
-    download_verified_epub, safe_join, safe_remove_within_root, sha256_file, validate_epub_zip,
-    InstallError, InstalledDownload, VerifiedEpubRequest, DEFAULT_MAX_ATTEMPTS,
+    download_verified, safe_join, safe_remove_within_root, sha256_file,
+    validate_downloaded_content, validate_epub_zip, InstallError, InstalledDownload,
+    VerifiedDownloadRequest, DEFAULT_MAX_ATTEMPTS,
 };
 pub use parser::parse_catalog;
 pub use parser::parse_catalog_from_str;

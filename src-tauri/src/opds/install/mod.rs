@@ -3,7 +3,7 @@ use std::time::Duration;
 
 use tokio_util::sync::CancellationToken;
 
-use crate::opds::acquisition::{plan_download_destination, DownloadPlan, MEDIA_TYPE_EPUB};
+use crate::opds::acquisition::{is_valid_media_type, plan_download_destination, DownloadPlan};
 use crate::opds::downloader::{
     check_content_type, make_unique_part_path, send_download_request, stream_to_file,
     DownloadContext, ProgressCallback,
@@ -21,7 +21,7 @@ mod file_installer;
 mod path_planner;
 
 pub use crate::opds::verify::sha256_file;
-pub use archive_validator::validate_epub_zip;
+pub use archive_validator::{validate_downloaded_content, validate_epub_zip};
 pub use file_installer::safe_remove_within_root;
 pub use path_planner::safe_join;
 
@@ -30,8 +30,8 @@ const RETRY_BACKOFF: Duration = Duration::from_millis(250);
 
 #[derive(Debug, thiserror::Error)]
 pub enum InstallError {
-    #[error("no EPUB acquisition advertised for this publication")]
-    NoEpub,
+    #[error("unsupported format: {0}")]
+    UnsupportedFormat(String),
     #[error("acquisition planning failed: {0}")]
     Plan(#[from] AcquisitionError),
     #[error("download verification failed: {0}")]
@@ -41,7 +41,7 @@ pub enum InstallError {
 }
 
 #[derive(Debug, Clone)]
-pub struct VerifiedEpubRequest {
+pub struct VerifiedDownloadRequest {
     pub provider: String,
     pub username: String,
     pub expected_length: Option<i64>,
@@ -85,12 +85,12 @@ impl From<InstallError> for InstallFailure {
     }
 }
 
-pub async fn download_verified_epub(
+pub async fn download_verified(
     context: &DownloadContext,
     store: &LibraryStore,
     content_root: &Path,
     publication: &Publication,
-    request: VerifiedEpubRequest,
+    request: VerifiedDownloadRequest,
     progress_callback: Option<ProgressCallback>,
     cancellation: Option<CancellationToken>,
 ) -> Result<InstalledDownload, InstallError> {
@@ -100,8 +100,8 @@ pub async fn download_verified_epub(
         &context.config.origin(),
         &context.config.url,
     )?;
-    if plan.media_type != MEDIA_TYPE_EPUB {
-        return Err(InstallError::NoEpub);
+    if !is_valid_media_type(Some(plan.media_type.as_str())) {
+        return Err(InstallError::UnsupportedFormat(plan.media_type.clone()));
     }
     let dest_path = safe_join(content_root, &plan.destination)?;
 
@@ -202,7 +202,7 @@ async fn perform_install(
     context: &DownloadContext,
     dest_path: &Path,
     plan: &DownloadPlan,
-    request: &VerifiedEpubRequest,
+    request: &VerifiedDownloadRequest,
     progress_callback: &Option<ProgressCallback>,
     cancellation: Option<CancellationToken>,
 ) -> Result<InstallOutcome, InstallFailure> {
@@ -226,7 +226,7 @@ async fn perform_install(
         verify_lengths(received, request)?;
         let verifier = Sha256Verifier;
         let computed_hash_hex = verify_hash(&verifier, part, request)?;
-        validate_epub_zip(part)?;
+        validate_downloaded_content(part, &plan.media_type)?;
 
         file_installer::promote_verified_part(part, dest_path)?;
         part_path = None;
@@ -345,7 +345,7 @@ async fn stream_single_attempt(
     }
 }
 
-fn verify_lengths(received: u64, request: &VerifiedEpubRequest) -> Result<(), DownloadError> {
+fn verify_lengths(received: u64, request: &VerifiedDownloadRequest) -> Result<(), DownloadError> {
     if let Some(expected) = request.expected_length {
         if expected < 0 || expected as u64 != received {
             return Err(DownloadError::LengthMismatch(
@@ -360,7 +360,7 @@ fn verify_lengths(received: u64, request: &VerifiedEpubRequest) -> Result<(), Do
 fn verify_hash<V: ContentVerifier>(
     verifier: &V,
     part_path: &Path,
-    request: &VerifiedEpubRequest,
+    request: &VerifiedDownloadRequest,
 ) -> Result<Option<String>, DownloadError> {
     let Some(expected) = request.expected_hash.as_deref() else {
         return Ok(None);
@@ -383,6 +383,7 @@ fn verify_hash<V: ContentVerifier>(
 mod tests {
     use super::*;
     use crate::opds::transport::CatalogConfig;
+    use crate::opds::MEDIA_TYPE_EPUB;
     use crate::opds::{Acquisition, Publication};
     use axum::body::Body;
     use axum::http::StatusCode;
@@ -488,8 +489,8 @@ mod tests {
         )
     }
 
-    fn request_for(payload: &[u8]) -> VerifiedEpubRequest {
-        VerifiedEpubRequest {
+    fn request_for(payload: &[u8]) -> VerifiedDownloadRequest {
+        VerifiedDownloadRequest {
             provider: "grimmory".to_string(),
             username: "testuser".to_string(),
             expected_length: Some(payload.len() as i64),
@@ -546,7 +547,7 @@ mod tests {
             sink.lock().unwrap().push((received, total));
         }));
 
-        let result = download_verified_epub(
+        let result = download_verified(
             &context,
             &env.store,
             &env.content_root,
@@ -636,7 +637,7 @@ mod tests {
         let mut request = request_for(&epub);
         request.expected_hash = Some(sha256_hex(b"definitely not the payload"));
 
-        let err = download_verified_epub(
+        let err = download_verified(
             &context,
             &env.store,
             &env.content_root,
@@ -706,7 +707,7 @@ mod tests {
         let env = setup_env().await;
         let context = make_context(&origin);
 
-        let err = download_verified_epub(
+        let err = download_verified(
             &context,
             &env.store,
             &env.content_root,
@@ -758,7 +759,7 @@ mod tests {
         let context = make_context(&origin);
         let payload = make_epub_bytes();
 
-        let err = download_verified_epub(
+        let err = download_verified(
             &context,
             &env.store,
             &env.content_root,
@@ -816,7 +817,7 @@ mod tests {
         let mut request = request_for(&epub);
         request.expected_length = Some(epub.len() as i64 + 1);
 
-        let err = download_verified_epub(
+        let err = download_verified(
             &context,
             &env.store,
             &env.content_root,
@@ -862,7 +863,7 @@ mod tests {
         let old_path = expected_book_path(&env.content_root, &context);
         std::fs::write(&old_path, b"old verified content").unwrap();
 
-        let err = download_verified_epub(
+        let err = download_verified(
             &context,
             &env.store,
             &env.content_root,
@@ -922,7 +923,7 @@ mod tests {
         let env = setup_env().await;
         let context = make_context(&origin);
 
-        let result = download_verified_epub(
+        let result = download_verified(
             &context,
             &env.store,
             &env.content_root,
@@ -969,7 +970,7 @@ mod tests {
         let token = CancellationToken::new();
         token.cancel();
 
-        let err = download_verified_epub(
+        let err = download_verified(
             &context,
             &env.store,
             &env.content_root,
@@ -1007,31 +1008,76 @@ mod tests {
         assert_eq!(jobs[0].state, JobState::Cancelled);
     }
 
-    #[tokio::test]
-    async fn non_epub_plan_is_rejected_before_any_records() {
-        let env = setup_env().await;
-
+    fn pdf_publication() -> Publication {
         let mut publication = make_publication();
-        publication.links.clear();
-        publication.links.push(Acquisition {
+        publication.links = vec![Acquisition {
             href: DOWNLOAD_PATH.to_string(),
             r#type: Some(crate::opds::MEDIA_TYPE_PDF.to_string()),
             media_type: Some(crate::opds::MEDIA_TYPE_PDF.to_string()),
             cost: None,
             rel: Some("acquisition".to_string()),
-        });
+        }];
+        publication
+    }
 
-        let context = make_context("https://books.example.com/opds");
-        let payload = b"pdf bytes".to_vec();
-        let mut request = request_for(&payload);
-        request.expected_hash = None;
-        request.hash_algorithm = None;
+    fn pdf_server(body: &'static [u8]) -> TestServer {
+        let app = Router::new().route(
+            DOWNLOAD_PATH,
+            get(move || async move {
+                (
+                    StatusCode::OK,
+                    [("content-type", crate::opds::MEDIA_TYPE_PDF)],
+                    Body::from(body),
+                )
+            }),
+        );
+        TestServer::builder().http_transport().build(app)
+    }
 
-        let err = download_verified_epub(
+    #[tokio::test]
+    async fn pdf_downloads_are_verified_installed_and_recorded() {
+        const PDF: &[u8] = b"%PDF-1.7\n1 0 obj<<>>endobj\n%%EOF\n";
+        let server = pdf_server(PDF);
+        let env = setup_env().await;
+        let context = make_context(&base_origin(&server.server_url(DOWNLOAD_PATH).unwrap()));
+
+        let installed = download_verified(
             &context,
             &env.store,
             &env.content_root,
-            &publication,
+            &pdf_publication(),
+            request_for(PDF),
+            None,
+            None,
+        )
+        .await
+        .expect("a valid PDF should install");
+
+        assert!(installed.relative_path.ends_with(".pdf"));
+        assert_eq!(std::fs::read(&installed.final_path).unwrap(), PDF);
+        assert_eq!(
+            installed.acquisition.media_type,
+            crate::opds::MEDIA_TYPE_PDF
+        );
+        let snapshot = env.store.library_snapshot().await.unwrap();
+        assert_eq!(snapshot.complete.len(), 1, "the PDF appears in the library");
+    }
+
+    #[tokio::test]
+    async fn a_pdf_link_serving_something_else_is_rejected_and_nothing_is_installed() {
+        let server = pdf_server(b"<html>Please sign in</html>");
+        let env = setup_env().await;
+        let context = make_context(&base_origin(&server.server_url(DOWNLOAD_PATH).unwrap()));
+        let mut request = request_for(b"");
+        request.expected_length = None;
+        request.expected_hash = None;
+        request.hash_algorithm = None;
+
+        let err = download_verified(
+            &context,
+            &env.store,
+            &env.content_root,
+            &pdf_publication(),
             request,
             None,
             None,
@@ -1040,17 +1086,18 @@ mod tests {
         .err()
         .unwrap();
 
-        assert!(matches!(err, InstallError::NoEpub));
-
-        assert!(env.store.active_jobs().await.unwrap().is_empty());
-        let pubs = env
-            .store
-            .find_publication(1, "grimmory".to_string(), "book-42".to_string())
-            .await
-            .unwrap();
-        assert!(
-            pubs.is_none(),
-            "no records should be written before planning passes"
+        assert!(matches!(
+            err,
+            InstallError::Download(DownloadError::InvalidPdf(_))
+        ));
+        assert_eq!(std::fs::read_dir(&env.content_root).unwrap().count(), 0);
+        let snapshot = env.store.library_snapshot().await.unwrap();
+        assert!(snapshot.complete.is_empty());
+        assert_eq!(
+            snapshot.failed.len(),
+            1,
+            "the failure is listed so it can be retried"
         );
+        assert!(snapshot.failed[0].local_relative_path.is_none());
     }
 }

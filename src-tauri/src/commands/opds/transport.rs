@@ -31,6 +31,7 @@ pub(crate) fn sanitize_error_message(err: &DownloadError) -> String {
             format!("Checksum verification failed ({algorithm})")
         }
         DownloadError::InvalidZip(msg) => format!("Invalid EPUB archive: {msg}"),
+        DownloadError::InvalidPdf(msg) => format!("Invalid PDF file: {msg}"),
         DownloadError::InvalidDestination(_) => "Invalid download destination".to_string(),
         DownloadError::IoError => "IO error during download".to_string(),
         DownloadError::IncompleteDownload => "Download incomplete".to_string(),
