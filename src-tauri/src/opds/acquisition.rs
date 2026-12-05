@@ -52,6 +52,11 @@ pub fn validate_download_url(
     Ok(resolved.url)
 }
 
+/// Longest title stem kept in a filename, in characters. Keeps the full name
+/// well under the 255-byte limit of common filesystems even for multi-byte
+/// scripts.
+const MAX_TITLE_STEM_CHARS: usize = 80;
+
 pub fn derive_filename(title: &str, media_type: &str) -> String {
     let extension = media_type_to_extension(media_type);
 
@@ -114,7 +119,12 @@ fn sanitize_title(title: &str) -> String {
         .collect();
 
     let sanitized = sanitized.replace("__", "_");
-    let sanitized = sanitized.trim_matches('_').to_string();
+    let sanitized: String = sanitized
+        .trim_matches('_')
+        .chars()
+        .take(MAX_TITLE_STEM_CHARS)
+        .collect();
+    let sanitized = sanitized.trim_end_matches('_').to_string();
 
     if sanitized.is_empty() {
         "publication".to_string()
@@ -370,6 +380,14 @@ mod tests {
         let once = publication_filename("Dune", "https://a.example", "urn:1", MEDIA_TYPE_PDF);
         let again = publication_filename("Dune", "https://a.example", "urn:1", MEDIA_TYPE_PDF);
         assert_eq!(once, again);
+    }
+
+    #[test]
+    fn very_long_titles_are_shortened_to_a_safe_filename_length() {
+        let title = "Ä".repeat(400);
+        let name = publication_filename(&title, "https://a.example", "urn:1", MEDIA_TYPE_EPUB);
+        assert!(name.len() < 255, "filename is {} bytes", name.len());
+        assert!(name.ends_with(".epub"));
     }
 
     #[test]
