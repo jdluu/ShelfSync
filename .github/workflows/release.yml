@@ -2,15 +2,10 @@ name: Release
 
 # Builds and publishes release assets for a tag.
 #
-# Signing material is never stored in this repository or in long-lived workflow
-# inputs. It is fetched at build time from Infisical by scripts/sync-secrets.js,
-# which is the same code path local development uses.
-#
-# Required repository secrets (the only ones this workflow needs):
-#   INFISICAL_CLIENT_ID, INFISICAL_CLIENT_SECRET
-#     A machine identity with read access to the Infisical project paths that
-#     scripts/sync-secrets.js reads. They are exchanged for a short-lived token
-#     inside the build, so no long-lived token sits in the workflow.
+# CI builds and publishes the desktop bundles only. The Android APK is signed
+# on the maintainer's machine, where the release key lives in ~/Keys/ShelfSync,
+# and attached to the same release with `pnpm release:android vX.Y.Z`. No
+# signing material or signing-service credential is stored in GitHub.
 #
 # The tag that gets checked out is never taken directly from workflow input.
 # It is validated against a strict pattern in the `validate` job first, and only
@@ -153,8 +148,8 @@ jobs:
 
       # Desktop bundles are currently unsigned: bundle.createUpdaterArtifacts is
       # not enabled in tauri.conf.json, so no updater signature is produced and no
-      # signing key is needed here. If updater artifacts are enabled later, this
-      # job must fetch the key from Infisical the way build-android does.
+      # signing key is needed here. The updater key is kept in ~/Keys/ShelfSync;
+      # enabling updater artifacts needs a decision on how CI would receive it.
       - name: Build Desktop
         run: pnpm tauri build
 
@@ -172,103 +167,8 @@ jobs:
             src-tauri/target/release/bundle/msi/*.msi
             src-tauri/target/release/bundle/msi/*.zip
 
-  build-android:
-    needs: [validate, verify-version]
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ needs.validate.outputs.tag }}
-
-      # Version comes from packageManager in package.json.
-      - uses: pnpm/action-setup@v4
-
-      - name: setup node
-        uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: 'pnpm'
-
-      - name: Setup Java
-        uses: actions/setup-java@v4
-        with:
-          distribution: 'zulu'
-          java-version: '17'
-
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v4
-
-      - name: install Rust stable
-        uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: aarch64-linux-android armv7-linux-androideabi i686-linux-android x86_64-linux-android
-
-      - name: Rust cache
-        uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: './src-tauri -> target'
-
-      - name: install frontend dependencies
-        run: pnpm install --frozen-lockfile
-
-      # The machine-identity credentials are exchanged for a short-lived token
-      # inside this step and used only here, so the token never reaches the
-      # environment of later steps.
-      - name: Fetch signing secrets from Infisical
-        env:
-          INFISICAL_CLIENT_ID: ${{ secrets.INFISICAL_CLIENT_ID }}
-          INFISICAL_CLIENT_SECRET: ${{ secrets.INFISICAL_CLIENT_SECRET }}
-        run: |
-          set -euo pipefail
-
-          if [ -z "${INFISICAL_CLIENT_ID:-}" ] || [ -z "${INFISICAL_CLIENT_SECRET:-}" ]; then
-            echo "ERROR: INFISICAL_CLIENT_ID and INFISICAL_CLIENT_SECRET must be set." >&2
-            echo "Android builds are signed from Infisical; there is no unsigned fallback." >&2
-            exit 1
-          fi
-
-          token=$(curl -fsS -X POST "https://app.infisical.com/api/v1/auth/universal-auth/login" \
-            -H 'Content-Type: application/x-www-form-urlencoded' \
-            --data-urlencode "clientId=${INFISICAL_CLIENT_ID}" \
-            --data-urlencode "clientSecret=${INFISICAL_CLIENT_SECRET}" \
-            | python3 -c 'import json, sys; print(json.load(sys.stdin)["accessToken"])')
-
-          if [ -z "$token" ]; then
-            echo "ERROR: Infisical returned an empty access token." >&2
-            exit 1
-          fi
-          echo "::add-mask::${token}"
-
-          INFISICAL_TOKEN="$token" pnpm secrets:fetch
-
-      - name: Build Android (AAB and APK)
-        run: |
-          set -euo pipefail
-          export NDK_HOME="$ANDROID_NDK_HOME"
-
-          pnpm tauri android build --apk
-          pnpm tauri android build --aab
-
-      - name: Upload Android Artifacts
-        uses: actions/upload-artifact@v4
-        with:
-          name: android
-          if-no-files-found: error
-          path: |
-            src-tauri/gen/android/app/build/outputs/apk/universal/release/*.apk
-            src-tauri/gen/android/app/build/outputs/apk/release/*.apk
-            src-tauri/gen/android/app/build/outputs/bundle/release/*.aab
-
-      # Signing material is injected at run time and must not survive the job.
-      - name: Remove injected secrets
-        if: always()
-        run: |
-          rm -f src-tauri/gen/android/app/keystore.properties
-          rm -f src-tauri/gen/android/app/shelfsync-release.jks
-          rm -f keys/updater
-
   publish:
-    needs: [validate, build-desktop, build-android]
+    needs: [validate, build-desktop]
     runs-on: ubuntu-latest
     permissions:
       contents: write
