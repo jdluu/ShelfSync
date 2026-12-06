@@ -26,10 +26,20 @@ test-results/
 # =========================
 # Secrets, Keys & Local Configs
 # =========================
+# Release signing lives in ~/Keys/ShelfSync, outside the repo. These patterns
+# keep any stray copy of a key, its passwords, or an env file out of git.
 keys/
 *.jks
-.env.infisical
 *.keystore
+*.p12
+*.pfx
+*.pem
+*.key
+keystore.properties
+key.properties
+.env
+.env.*
+!.env.example
 *.local
 
 # =========================
@@ -54,4 +64,3 @@ logs/
 plans/
 .dev-docs/
 coverage/
-keystore.properties
