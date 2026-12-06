@@ -47,7 +47,7 @@ else.
   it from a saved list.
 - Public catalogs need no credentials. Private catalogs use HTTP Basic Auth scoped to the
   catalog's origin.
-- Downloads land in app storage by default, or in a folder the reader picks.
+- Downloads land in the app's own storage. Choosing a different folder is not supported yet.
 - A "refresh" walks the catalog again and reconciles the local library: new and changed
   publications are recorded, removed ones are marked unavailable, and files stay where they are.
 - On Android the downloaded file is opened by a separate reading app.
@@ -61,9 +61,9 @@ else.
 - Credentials: on Android they are stored encrypted with a non-exportable Android Keystore key. On
   desktop they live in memory for the session only, and saved catalogs ask for the password again.
   (Decided 2026-12-04.)
-- An "On this device" library view shows what is downloaded and its state, separate from browsing
-  the remote catalog. (Decided 2026-12-04.)
-- Catalog search through the server's OpenSearch description is planned and not yet built.
+- The Library tab shows what is on this device and its state, separate from browsing the remote
+  catalog, and works without a connection. (Decided 2026-12-04.)
+- Catalog search uses the server's OpenSearch description when the catalog advertises one.
 - No accounts, no cloud service, no telemetry. The app talks only to the catalogs the reader adds
   (and to GitHub for update checks).
 - No EPUB rendering or reading UI, ever.
