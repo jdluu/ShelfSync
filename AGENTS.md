@@ -67,7 +67,8 @@ snapshotted btrfs subvolume: a snapshot taken while `target/` exists keeps every
 - Delete user content automatically; deletion is always explicit.
 - Write credentials into source, fixtures, generated files, or committed env files.
 - Depend on private or server-specific endpoints for the primary catalog flow; use standard OPDS.
-- Commit `*.jks`, `keystore.properties`, `keys/`, or `.env.infisical`.
+- Commit keystores (`*.jks`, `*.keystore`, `*.p12`), private keys, `keystore.properties`,
+  `keys/`, or `.env` files. Signing material belongs in `~/Keys/ShelfSync` only.
 - Add markdown files beyond the four listed above.
 
 Credentials live behind the `CredentialCipher` / `CredentialStore` traits in
