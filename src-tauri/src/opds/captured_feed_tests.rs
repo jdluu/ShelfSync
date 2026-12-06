@@ -1,24 +1,24 @@
-//! Live interop verification against the real Grimmory OPDS feed.
+//! Parser checks against a page captured from a real OPDS server.
 //!
-//! The captured fixture `test/fixtures/opds/grimmory_live_sample.xml` is a
-//! verbatim page of the production Grimmory acquisition feed. These tests
+//! The fixture `test/fixtures/opds/grimmory_captured_page.xml` is a verbatim
+//! page of a Grimmory acquisition feed, saved so the tests run offline. They
 //! prove the parser handles the exact shapes Grimmory emits: EPUB-3
 //! collection meta series, dc:publisher, Atom categories, cover image
 //! links, opensearch pagination, and full-rel acquisition links.
 
 use crate::opds::parser::parse_catalog;
 
-const LIVE_SAMPLE: &str = include_str!("../../test/fixtures/opds/grimmory_live_sample.xml");
+const CAPTURED_PAGE: &str = include_str!("../../test/fixtures/opds/grimmory_captured_page.xml");
 
 #[test]
-fn live_grimmory_feed_parses_all_entries() {
-    let catalog = parse_catalog(LIVE_SAMPLE).expect("live feed must parse");
+fn captured_feed_parses_all_entries() {
+    let catalog = parse_catalog(CAPTURED_PAGE).expect("captured feed must parse");
     assert_eq!(catalog.publications.len(), 5, "5 entries requested");
 }
 
 #[test]
-fn live_grimmory_feed_exposes_pagination() {
-    let catalog = parse_catalog(LIVE_SAMPLE).expect("live feed must parse");
+fn captured_feed_exposes_pagination() {
+    let catalog = parse_catalog(CAPTURED_PAGE).expect("captured feed must parse");
     let pagination = catalog.pagination.expect("Grimmory paginates");
     assert_eq!(pagination.total, Some(481));
     assert!(pagination.next.is_some(), "page 1 has a next link");
@@ -29,8 +29,8 @@ fn live_grimmory_feed_exposes_pagination() {
 }
 
 #[test]
-fn live_grimmory_entries_have_full_metadata() {
-    let catalog = parse_catalog(LIVE_SAMPLE).expect("live feed must parse");
+fn captured_entries_have_full_metadata() {
+    let catalog = parse_catalog(CAPTURED_PAGE).expect("captured feed must parse");
     for book in &catalog.publications {
         assert!(!book.id.is_empty());
         assert!(!book.title.is_empty(), "every entry has a title");
