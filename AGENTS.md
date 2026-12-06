@@ -25,7 +25,8 @@ Non-login shells miss the toolchain: `export PATH="$HOME/.local/bin:$HOME/.local
 | Rust tests (CI) | `cargo llvm-cov --locked --manifest-path src-tauri/Cargo.toml --summary-only --fail-under-lines 87` (needs `cargo install cargo-llvm-cov`; plain `cargo test --locked` runs the same tests) |
 | Rust one module | `cargo test --manifest-path src-tauri/Cargo.toml --lib credentials` |
 | E2E (CI) | `pnpm test:e2e` (Playwright + Chromium against `e2e/app/fakeBackend.ts`; first run `pnpm exec playwright install chromium`) |
-| Android APK | `pnpm build:android` (needs `ANDROID_NDK_HOME`) |
+| Android dev | `pnpm android` (device or emulator) |
+| Android APK / AAB | `pnpm build:android` / `pnpm build:android:aab` (need `ANDROID_NDK_HOME`) |
 | Android release | `pnpm release:android vX.Y.Z` (on the tag; signs with `~/Keys/ShelfSync`, verifies, uploads) |
 
 No `pnpm test` script exists. If `pnpm lint` prints "Linter process terminated abnormally", re-run
@@ -104,7 +105,7 @@ src/                            React 19 + TS + Vite
   __tests__/                    Vitest specs mirroring src/ paths
 src-tauri/src/
   commands/                     IPC handlers; commands/opds/ splits transport, catalog, download
-  opds/                         parser, transport, http_client, acquisition, verify, downloader/, install/
+  opds/                         parser, search, transport, http_client, acquisition, verify, downloader/, install/
   persist/, offline/            provider-scoped identity + job states; refresh reconciliation
   credentials/                  Cipher/Store traits; Android JNI impl
 src-tauri/test/fixtures/opds/   XML fixtures
@@ -117,12 +118,14 @@ screenshots/                    README images, referenced relatively from README
 
 Biome: 2-space indent, 100-column, double quotes, `recommended` rules. Match the surrounding file.
 Frontend IPC goes through `safeInvoke`, never bare `invoke`; Rust errors are `thiserror` enums
-(`anyhow` is not a dependency). See `src/services/opdsClient.ts` and `src-tauri/src/opds/errors.rs`:
+(`anyhow` is not a dependency). Parse every IPC payload with its Zod schema from `src/types/`. See
+`src/services/offlineLibrary.ts` and `src-tauri/src/opds/errors.rs`:
 
 ```ts
-async listCatalogs(): Promise<SavedCatalog[]> {
-  return safeInvoke<SavedCatalog[]>("list_saved_catalogs", undefined, []);
-}
+list: async (): Promise<OfflineLibrarySnapshot> => {
+  const payload = await safeInvoke<unknown>("list_offline_library");
+  return OfflineLibrarySnapshotSchema.parse(payload);
+},
 ```
 ```rust
 #[derive(Debug, thiserror::Error)]
@@ -163,9 +166,7 @@ stale; rewrite it to assert what the user or caller sees.
   `Closes #N` in the PR body. Never commit roadmap or planning docs.
 - If `main` CI is red, fix CI on its own branch and merge it first, then rebase dependents
   (`git rebase main && git push --force-with-lease`).
-- Board "ShelfSync Development" (project 6, status field `PVTSSF_lAHOBPhPDc4BhPM5zhgLqQo`): use raw
-  GraphQL via `gh api graphql`; `gh project item-list` errors on this owner type. Complex payloads
-  go through `--input file.json`.
+- Track work as GitHub issues; there is no project board.
 
 **Done when** every command marked `(CI)` above exits 0 locally and on the PR.
 
