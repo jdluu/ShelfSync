@@ -54,3 +54,4 @@ logs/
 plans/
 .dev-docs/
 coverage/
+keystore.properties
