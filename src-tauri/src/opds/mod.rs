@@ -2,13 +2,13 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
 mod acquisition;
+#[cfg(test)]
+mod captured_feed_tests;
 mod downloader;
 mod errors;
 mod http_client;
 mod http_client_tests;
 mod install;
-#[cfg(test)]
-mod live_grimmory_tests;
 mod parser;
 mod search;
 mod transport;

@@ -150,8 +150,8 @@ vi.mock("@/utils/tauri", () => ({
 
 A bare `vi.fn()` resolves `undefined`; a component awaiting it and reading `.length` throws *after*
 the suite reports green, and vitest exits non-zero. Rust tests are hermetic: HTTP behavior is
-tested against in-process `axum` servers, and `opds/live_grimmory_tests.rs` (misleadingly named)
-parses a committed fixture.
+tested against in-process `axum` servers, and `opds/captured_feed_tests.rs` parses a page
+captured from a real server.
 
 End-to-end specs in `e2e/` run the real UI against `e2e/app/fakeBackend.ts`. A command the fake
 does not answer fails the spec, so a new IPC command needs a case there too.
