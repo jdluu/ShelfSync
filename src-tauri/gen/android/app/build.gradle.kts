@@ -13,11 +13,16 @@ val tauriProperties = Properties().apply {
     }
 }
 
+// Release signing material lives outside the repository, in ~/Keys/ShelfSync
+// (override with SHELFSYNC_KEYS_DIR), so it survives deleting the checkout. A
+// keystore.properties beside this file is still honored as a fallback.
+val keysDir = File(
+    System.getenv("SHELFSYNC_KEYS_DIR") ?: "${System.getProperty("user.home")}/Keys/ShelfSync"
+)
+val keystorePropertiesFile = listOf(File(keysDir, "keystore.properties"), file("keystore.properties"))
+    .firstOrNull { it.exists() }
 val keystoreProperties = Properties().apply {
-    val propFile = file("keystore.properties")
-    if (propFile.exists()) {
-        propFile.inputStream().use { load(it) }
-    }
+    keystorePropertiesFile?.inputStream()?.use { load(it) }
 }
 
 android {
@@ -47,7 +52,9 @@ android {
                 ?: tauriProperties.getProperty("shelfsync.key.password")
 
             if (keystorePath != null) {
-                storeFile = file(keystorePath)
+                // A relative path is relative to the properties file that named it.
+                val base = keystorePropertiesFile?.parentFile ?: projectDir
+                storeFile = File(keystorePath).let { if (it.isAbsolute) it else File(base, keystorePath) }
                 storePassword = keystorePassword
                 keyAlias = keyAliasStr
                 keyPassword = keyPasswordStr

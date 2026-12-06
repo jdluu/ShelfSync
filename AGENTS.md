@@ -26,7 +26,7 @@ Non-login shells miss the toolchain: `export PATH="$HOME/.local/bin:$HOME/.local
 | Rust one module | `cargo test --manifest-path src-tauri/Cargo.toml --lib credentials` |
 | E2E (CI) | `pnpm test:e2e` (Playwright + Chromium against `e2e/app/fakeBackend.ts`; first run `pnpm exec playwright install chromium`) |
 | Android APK | `pnpm build:android` (needs `ANDROID_NDK_HOME`) |
-| Signing secrets | `pnpm secrets:fetch` |
+| Android release | `pnpm release:android vX.Y.Z` (on the tag; signs with `~/Keys/ShelfSync`, verifies, uploads) |
 
 No `pnpm test` script exists. If `pnpm lint` prints "Linter process terminated abnormally", re-run
 `node node_modules/@biomejs/biome/bin/biome check .`, because that OOM has faked a green exit
@@ -108,7 +108,7 @@ src-tauri/src/
   credentials/                  Cipher/Store traits; Android JNI impl
 src-tauri/test/fixtures/opds/   XML fixtures
 e2e/                            Playwright specs; e2e/app/ boots the real UI on a scripted IPC backend
-scripts/sync-secrets.js         Infisical -> keystore.properties
+scripts/release-android.sh      signs the APK with ~/Keys/ShelfSync, verifies the cert, uploads
 screenshots/                    README images, referenced relatively from README.md
 ```
 
@@ -174,11 +174,11 @@ Versioning follows [SemVer](https://semver.org/). While on `0.x`, a release with
 features bumps the minor version and a fixes-only release bumps the patch. Releases are
 pre-releases until the updater works.
 
-Infisical is the only source of signing secrets (`/android`: `SHELF_KEYSTORE_BASE64`,
-`shelfsync.key.{alias,password}`, `shelfsync.keystore.password`; `/tauri`:
-`TAURI_UPDATER_PRIVATE_KEY_BASE64`). GitHub holds exactly two, `INFISICAL_CLIENT_ID` and
-`INFISICAL_CLIENT_SECRET`; never add signing material back. `scripts/sync-secrets.js` falls back
-`INFISICAL_TOKEN` -> `.env.infisical` -> `infisical` CLI and fails closed on bad secrets.
+Signing material lives only on the maintainer's machine, in `~/Keys/ShelfSync/` (outside the
+repo, so it survives deleting the checkout): `shelfsync-release.jks`, `keystore.properties`
+(alias, passwords, keystore path relative to that folder), and the Tauri updater key. Gradle reads
+it from there (`SHELFSYNC_KEYS_DIR` overrides). GitHub holds no signing material and no
+signing-service credential; never add either. CI builds and publishes the desktop bundles only.
 
 1. Bump the version in `package.json`, `src-tauri/Cargo.toml` (and `Cargo.lock`), and
    `src-tauri/tauri.conf.json` on a `chore/release-vX.Y.Z` branch and merge it through a PR. All
@@ -191,7 +191,10 @@ Infisical is the only source of signing secrets (`/android`: `SHELF_KEYSTORE_BAS
    written for users, followed by a `Commits` section listing
    `git log --oneline vPREV..vX.Y.Z`. The workflow's `publish` job finds the existing release
    and attaches assets with `--clobber`, keeping the notes.
-4. For stable: `gh workflow run release.yml --ref main -f tag=vX.Y.Z -f release_type=stable`.
+4. Attach the Android APK from this machine: `git switch --detach vX.Y.Z && pnpm
+   release:android vX.Y.Z`. It builds the APK, refuses to upload unless the signer is the release
+   certificate (SHA-256 `9393…9c50`), and uploads with `--clobber`.
+5. For stable: `gh workflow run release.yml --ref main -f tag=vX.Y.Z -f release_type=stable`.
 
 Signing key policy: the Android release key must never rotate. Android refuses updates whose
 signing certificate differs, so a new key forces every user to uninstall and lose local data. Bad
@@ -200,4 +203,4 @@ re-tag, push) or re-dispatch.
 
 Known gap: in-app updates do not work. `bundle.createUpdaterArtifacts` is off (no `.sig`, desktop
 bundles unsigned); the updater endpoint does not resolve while the newest release is a
-pre-release; the `/tauri` key is not a valid minisign key.
+pre-release; the updater key in `~/Keys/ShelfSync` is not a valid minisign key.

@@ -82,8 +82,7 @@ Download the installer for your platform from the
 
 Prerequisites: Rust (stable), Node.js LTS with pnpm, and the
 [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) for your platform. Android builds
-also need the Android NDK and, for signed releases, the
-[Infisical CLI](https://infisical.com/docs/cli/overview).
+also need the Android SDK and NDK.
 
 ```bash
 git clone https://github.com/jdluu/ShelfSync.git
@@ -91,7 +90,7 @@ cd ShelfSync
 pnpm install
 pnpm tauri dev      # run the desktop app in development mode
 pnpm tauri build    # production build for your OS
-pnpm build:android  # signed Android APK (fetches signing secrets from Infisical)
+pnpm build:android  # Android APK (signed only with the maintainer's release key)
 ```
 
 Contributor and agent instructions live in [AGENTS.md](AGENTS.md). Product scope is in
